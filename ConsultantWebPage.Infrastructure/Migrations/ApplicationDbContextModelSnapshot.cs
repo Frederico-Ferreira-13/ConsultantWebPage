@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace ConsultantWebPage.Repo.Migrations
+namespace ConsultantWebPage.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
     partial class ApplicationDbContextModelSnapshot : ModelSnapshot
@@ -22,49 +22,46 @@ namespace ConsultantWebPage.Repo.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.AboutMe", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.AboutMe", b =>
                 {
-                    b.Property<int>("AboutMeId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("AboutMeId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AboutMeId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Bio")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("FacebookUrl")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SocialURL_Facebook");
+
+                    b.Property<string>("InstagramUrl")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SocialURL_Instagram");
+
+                    b.Property<string>("LinkedInUrl")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SocialURL_LinkedIn");
+
                     b.Property<string>("ProfileImageUrl")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("SocialUrl_Facebook")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("SocialURL_Facebook");
-
-                    b.Property<string>("SocialUrl_Instagram")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("SocialURL_Instagram");
-
-                    b.Property<string>("SocialUrl_Linkedin")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("SocialURL_LinkedIn");
-
-                    b.Property<string>("SocialUrl_X")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("SocialURL_X");
-
                     b.Property<int>("UserId")
                         .HasColumnType("int");
+
+                    b.Property<string>("XUrl")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SocialURL_X");
 
                     b.Property<int>("YearsOfExperience")
                         .HasColumnType("int");
 
-                    b.HasKey("AboutMeId");
+                    b.HasKey("Id");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -72,26 +69,28 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("AboutMe", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Category", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Category", b =>
                 {
-                    b.Property<int>("CategoriesId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("CategoriesId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CategoriesId"));
-
-                    b.Property<string>("CategoryName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("CategoryTypeId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("CategoryName");
+
                     b.Property<int?>("ParentCategoryId")
                         .HasColumnType("int");
 
-                    b.HasKey("CategoriesId");
+                    b.HasKey("Id");
 
                     b.HasIndex("CategoryTypeId");
 
@@ -100,34 +99,37 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("Category", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.CategoryType", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.CategoryType", b =>
                 {
-                    b.Property<int>("CategoryTypeId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("CategoryTypeId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CategoryTypeId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("TypeName")
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("TypeName");
 
-                    b.HasKey("CategoryTypeId");
+                    b.HasKey("Id");
 
-                    b.HasIndex("TypeName")
+                    b.HasIndex("Name")
                         .IsUnique();
 
                     b.ToTable("CategoryType", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Cities", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.City", b =>
                 {
-                    b.Property<int>("CityId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("CityId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CityId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("CityName")
                         .IsRequired()
@@ -141,18 +143,19 @@ namespace ConsultantWebPage.Repo.Migrations
                         .HasColumnType("nvarchar(100)")
                         .HasDefaultValue("");
 
-                    b.HasKey("CityId");
+                    b.HasKey("Id");
 
                     b.ToTable("Cities", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Comments", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Comment", b =>
                 {
-                    b.Property<int>("CommentsId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("CommentsId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CommentsId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("CommentText")
                         .IsRequired()
@@ -189,7 +192,9 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("CommentsId");
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentCommentId");
 
                     b.HasIndex("RealEstateId");
 
@@ -198,13 +203,14 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("Comments", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Favorites", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Favorite", b =>
                 {
-                    b.Property<int>("FavoritesId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("FavoritesId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("FavoritesId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -215,7 +221,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("FavoritesId");
+                    b.HasKey("Id");
 
                     b.HasIndex("RealEstateId");
 
@@ -225,13 +231,14 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("Favorites", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Leads", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Lead", b =>
                 {
-                    b.Property<int>("InquiryId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("InquiryId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("InquiryId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ClientName")
                         .IsRequired()
@@ -251,32 +258,31 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int?>("RealEstateId")
                         .HasColumnType("int");
 
-                    b.Property<string>("Status")
+                    b.Property<string>("StatusValue")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("Novo");
+                        .HasDefaultValue("Novo")
+                        .HasColumnName("Status");
 
-                    b.Property<int?>("UsersUserId")
-                        .HasColumnType("int");
+                    b.HasKey("Id");
 
-                    b.HasKey("InquiryId");
+                    b.HasIndex("ConsultantId");
 
                     b.HasIndex("RealEstateId");
-
-                    b.HasIndex("UsersUserId");
 
                     b.ToTable("Leads", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Posts", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Post", b =>
                 {
-                    b.Property<int>("PostId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("PostId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PostId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("AuthorId")
                         .HasColumnType("int");
@@ -330,9 +336,11 @@ namespace ConsultantWebPage.Repo.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
-                    b.HasKey("PostId");
+                    b.HasKey("Id");
 
                     b.HasIndex("AuthorId");
+
+                    b.HasIndex("CategoryId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -343,13 +351,14 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("Posts", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.PropertyEvaluations", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.PropertyEvaluations", b =>
                 {
-                    b.Property<int>("EvaluationId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("EvaluationId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EvaluationId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Address")
                         .IsRequired()
@@ -384,12 +393,13 @@ namespace ConsultantWebPage.Repo.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("Status")
+                    b.Property<string>("StatusValue")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("Pending");
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("Status");
 
                     b.Property<string>("Typology")
                         .IsRequired()
@@ -399,7 +409,10 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("EvaluationId");
+                    b.Property<string>("VisitPreference")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
 
                     b.HasIndex("ConsultantId");
 
@@ -408,13 +421,14 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("PropertyEvaluations", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Ratings", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Rating", b =>
                 {
-                    b.Property<int>("RatingsId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("RatingsId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RatingsId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -429,7 +443,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("RatingsId");
+                    b.HasKey("Id");
 
                     b.HasIndex("RealEstateId");
 
@@ -439,21 +453,20 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("Ratings", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstate", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstate", b =>
                 {
-                    b.Property<int>("RealEstateId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("RealEstateId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RealEstateId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("CityId")
-                        .HasColumnType("int")
-                        .HasColumnName("CityId");
+                        .HasColumnType("int");
 
                     b.Property<int>("ConsultantId")
-                        .HasColumnType("int")
-                        .HasColumnName("ConsultantId");
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -477,15 +490,14 @@ namespace ConsultantWebPage.Repo.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("RealEstateTypeId")
-                        .HasColumnType("int")
-                        .HasColumnName("RealEstateTypeId");
+                        .HasColumnType("int");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
-                        .HasDefaultValue("Disponível");
+                        .HasDefaultValue("Available");
 
                     b.Property<string>("ThumbnailUrl")
                         .HasColumnType("nvarchar(max)");
@@ -495,7 +507,7 @@ namespace ConsultantWebPage.Repo.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
-                    b.HasKey("RealEstateId");
+                    b.HasKey("Id");
 
                     b.HasIndex("CityId");
 
@@ -506,7 +518,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("RealEstate", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstateCategories", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstateCategory", b =>
                 {
                     b.Property<int>("RealEstateId")
                         .HasColumnType("int");
@@ -521,13 +533,14 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("RealEstateCategories", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstateMedia", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstateMedia", b =>
                 {
-                    b.Property<int>("MediaId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("MediaId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MediaId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<bool>("IsMain")
                         .ValueGeneratedOnAdd()
@@ -548,38 +561,40 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int>("RealEstateId")
                         .HasColumnType("int");
 
-                    b.HasKey("MediaId");
+                    b.HasKey("Id");
 
                     b.HasIndex("RealEstateId");
 
                     b.ToTable("RealEstateMedia", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstateType", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstateType", b =>
                 {
-                    b.Property<int>("RealEstateTypeId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("RealEstateTypeId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RealEstateTypeId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("TypeName")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.HasKey("RealEstateTypeId");
+                    b.HasKey("Id");
 
                     b.ToTable("RealEstateType", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Testimonials", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Testimonials", b =>
                 {
-                    b.Property<int>("TestimonialId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("TestimonialId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TestimonialId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("ClientName")
                         .IsRequired()
@@ -604,20 +619,21 @@ namespace ConsultantWebPage.Repo.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("TestimonialId");
+                    b.HasKey("Id");
 
                     b.HasIndex("ConsultantId");
 
                     b.ToTable("Testimonials", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.UserSettings", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.UserSettings", b =>
                 {
-                    b.Property<int>("UserSettingsId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("UserSettingsId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("UserSettingsId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Language")
                         .IsRequired()
@@ -627,7 +643,6 @@ namespace ConsultantWebPage.Repo.Migrations
                         .HasDefaultValue("pt-PT");
 
                     b.Property<bool>("ReceiveNotifications")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
@@ -641,7 +656,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
-                    b.HasKey("UserSettingsId");
+                    b.HasKey("Id");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -649,13 +664,14 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("UserSettings", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Users", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Users", b =>
                 {
-                    b.Property<int>("UserId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("UserId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("UserId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -689,14 +705,16 @@ namespace ConsultantWebPage.Repo.Migrations
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("PasswordHash");
 
                     b.Property<string>("ProfilePicture")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Salt")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Salt");
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -710,7 +728,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Property<string>("XUrl")
                         .HasColumnType("nvarchar(max)");
 
-                    b.HasKey("UserId");
+                    b.HasKey("Id");
 
                     b.HasIndex("UserName")
                         .IsUnique();
@@ -720,20 +738,21 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.UsersRole", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.UsersRole", b =>
                 {
-                    b.Property<int>("UsersRoleId")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("UsersRoleId");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("UsersRoleId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("RoleName")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.HasKey("UsersRoleId");
+                    b.HasKey("Id");
 
                     b.HasIndex("RoleName")
                         .IsUnique();
@@ -741,26 +760,26 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.ToTable("UserRoles", (string)null);
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.AboutMe", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.AboutMe", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "User")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "User")
                         .WithOne()
-                        .HasForeignKey("ConsultantWebPage.Core.Models.AboutMe", "UserId")
+                        .HasForeignKey("ConsultantWebPage.Domain.Entities.AboutMe", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Category", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Category", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.CategoryType", "CategoryType")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.CategoryType", "CategoryType")
                         .WithMany()
                         .HasForeignKey("CategoryTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.Category", "ParentCategory")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Category", "ParentCategory")
                         .WithMany("SubCategories")
                         .HasForeignKey("ParentCategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -770,34 +789,20 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("ParentCategory");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Comments", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Comment", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstate", "RealEstate")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Comment", null)
+                        .WithMany()
+                        .HasForeignKey("ParentCommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
                         .WithMany()
                         .HasForeignKey("RealEstateId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "Users")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("RealEstate");
-
-                    b.Navigation("Users");
-                });
-
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Favorites", b =>
-                {
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstate", "RealEstate")
-                        .WithMany()
-                        .HasForeignKey("RealEstateId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "User")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -808,20 +813,40 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Leads", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Favorite", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstate", "RealEstate")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
+                        .WithMany()
+                        .HasForeignKey("RealEstateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RealEstate");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Lead", b =>
+                {
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
                         .WithMany()
                         .HasForeignKey("RealEstateId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", null)
-                        .WithMany("MyLeads")
-                        .HasForeignKey("UsersUserId");
-
-                    b.OwnsOne("ConsultantWebPage.Core.Models.ValueObjects.ContactInfo", "Contact", b1 =>
+                    b.OwnsOne("ConsultantWebPage.Domain.Entities.ValueObjects.ContactInfo", "Contact", b1 =>
                         {
-                            b1.Property<int>("LeadsInquiryId")
+                            b1.Property<int>("LeadId")
                                 .HasColumnType("int");
 
                             b1.Property<string>("Email")
@@ -836,12 +861,12 @@ namespace ConsultantWebPage.Repo.Migrations
                                 .HasColumnType("nvarchar(50)")
                                 .HasColumnName("ClientPhone");
 
-                            b1.HasKey("LeadsInquiryId");
+                            b1.HasKey("LeadId");
 
                             b1.ToTable("Leads");
 
                             b1.WithOwner()
-                                .HasForeignKey("LeadsInquiryId");
+                                .HasForeignKey("LeadId");
                         });
 
                     b.Navigation("Contact")
@@ -850,43 +875,50 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("RealEstate");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Posts", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Post", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "Author")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "Author")
                         .WithMany()
                         .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Author");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.PropertyEvaluations", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.PropertyEvaluations", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "Consultant")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "Consultant")
                         .WithMany()
                         .HasForeignKey("ConsultantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "Requester")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "Requester")
                         .WithMany()
-                        .HasForeignKey("UserId");
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Consultant");
 
                     b.Navigation("Requester");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Ratings", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Rating", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstate", "RealEstate")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
                         .WithMany()
                         .HasForeignKey("RealEstateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "User")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -897,54 +929,52 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstate", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstate", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Cities", "City")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.City", "City")
                         .WithMany("RealEstates")
                         .HasForeignKey("CityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "Consultant")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "Consultant")
                         .WithMany()
                         .HasForeignKey("ConsultantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstateType", "RealEstateType")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstateType", "RealEstateType")
                         .WithMany("RealEstates")
                         .HasForeignKey("RealEstateTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsOne("ConsultantWebPage.Core.Models.ValueObjects.Address", "Address", b1 =>
+                    b.OwnsOne("ConsultantWebPage.Domain.Entities.ValueObjects.Address", "Address", b1 =>
                         {
                             b1.Property<int>("RealEstateId")
                                 .HasColumnType("int");
 
                             b1.Property<string>("City")
                                 .IsRequired()
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("nvarchar(max)")
-                                .HasDefaultValue("N/A")
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
                                 .HasColumnName("Address_City");
 
                             b1.Property<string>("Complement")
-                                .HasColumnType("nvarchar(max)")
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
                                 .HasColumnName("Address_Complement");
 
                             b1.Property<string>("Country")
                                 .IsRequired()
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("nvarchar(max)")
-                                .HasDefaultValue("Portugal")
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
                                 .HasColumnName("Address_Country");
 
                             b1.Property<string>("Number")
                                 .IsRequired()
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("nvarchar(max)")
-                                .HasDefaultValue("N/A")
+                                .HasMaxLength(10)
+                                .HasColumnType("nvarchar(10)")
                                 .HasColumnName("Address_Number");
 
                             b1.Property<string>("PostalCode")
@@ -955,8 +985,8 @@ namespace ConsultantWebPage.Repo.Migrations
 
                             b1.Property<string>("Street")
                                 .IsRequired()
-                                .HasMaxLength(255)
-                                .HasColumnType("nvarchar(255)")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
                                 .HasColumnName("Address");
 
                             b1.HasKey("RealEstateId");
@@ -967,7 +997,7 @@ namespace ConsultantWebPage.Repo.Migrations
                                 .HasForeignKey("RealEstateId");
                         });
 
-                    b.OwnsOne("ConsultantWebPage.Core.Models.ValueObjects.Money", "Price", b1 =>
+                    b.OwnsOne("ConsultantWebPage.Domain.Entities.ValueObjects.Money", "Price", b1 =>
                         {
                             b1.Property<int>("RealEstateId")
                                 .HasColumnType("int");
@@ -1005,15 +1035,15 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("RealEstateType");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstateCategories", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstateCategory", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Category", "Category")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Category", "Category")
                         .WithMany()
                         .HasForeignKey("CategoriesId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstate", "RealEstate")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
                         .WithMany("RealEstateCategories")
                         .HasForeignKey("RealEstateId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1024,9 +1054,9 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("RealEstate");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstateMedia", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstateMedia", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.RealEstate", "RealEstate")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
                         .WithMany()
                         .HasForeignKey("RealEstateId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1035,9 +1065,9 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("RealEstate");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Testimonials", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Testimonials", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "Consultant")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "Consultant")
                         .WithMany()
                         .HasForeignKey("ConsultantId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1046,28 +1076,28 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("Consultant");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.UserSettings", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.UserSettings", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.Users", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", "User")
+                        .WithOne()
+                        .HasForeignKey("ConsultantWebPage.Domain.Entities.UserSettings", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Users", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Users", b =>
                 {
-                    b.HasOne("ConsultantWebPage.Core.Models.UsersRole", "Role")
+                    b.HasOne("ConsultantWebPage.Domain.Entities.UsersRole", "Role")
                         .WithMany()
                         .HasForeignKey("UsersRoleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsOne("ConsultantWebPage.Core.Models.ValueObjects.ContactInfo", "Contact", b1 =>
+                    b.OwnsOne("ConsultantWebPage.Domain.Entities.ValueObjects.ContactInfo", "Contact", b1 =>
                         {
-                            b1.Property<int>("UsersUserId")
+                            b1.Property<int>("UsersId")
                                 .HasColumnType("int");
 
                             b1.Property<string>("Email")
@@ -1082,7 +1112,7 @@ namespace ConsultantWebPage.Repo.Migrations
                                 .HasColumnType("nvarchar(50)")
                                 .HasColumnName("Phone");
 
-                            b1.HasKey("UsersUserId");
+                            b1.HasKey("UsersId");
 
                             b1.HasIndex("Email")
                                 .IsUnique();
@@ -1090,7 +1120,7 @@ namespace ConsultantWebPage.Repo.Migrations
                             b1.ToTable("Users");
 
                             b1.WithOwner()
-                                .HasForeignKey("UsersUserId");
+                                .HasForeignKey("UsersId");
                         });
 
                     b.Navigation("Contact")
@@ -1099,29 +1129,24 @@ namespace ConsultantWebPage.Repo.Migrations
                     b.Navigation("Role");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Category", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Category", b =>
                 {
                     b.Navigation("SubCategories");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Cities", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.City", b =>
                 {
                     b.Navigation("RealEstates");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstate", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstate", b =>
                 {
                     b.Navigation("RealEstateCategories");
                 });
 
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.RealEstateType", b =>
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.RealEstateType", b =>
                 {
                     b.Navigation("RealEstates");
-                });
-
-            modelBuilder.Entity("ConsultantWebPage.Core.Models.Users", b =>
-                {
-                    b.Navigation("MyLeads");
                 });
 #pragma warning restore 612, 618
         }

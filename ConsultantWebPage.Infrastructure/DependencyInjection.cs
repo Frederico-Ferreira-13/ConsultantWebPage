@@ -8,6 +8,7 @@ using ConsultantWebPage.Infrastructure.Cloud;
 using ConsultantWebPage.Infrastructure.Import;
 using ConsultantWebPage.Infrastructure.Repositories;
 using ConsultantWebPage.Infrastructure.Security.Hashing;
+using ConsultantWebPage.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,7 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(
             options => options.UseSqlServer(connectionString));
 
+        services.AddScoped<DatabaseSeeder>();
 
         // Registo os repositórios com ciclo de vida Scoped.
         services.AddScoped<

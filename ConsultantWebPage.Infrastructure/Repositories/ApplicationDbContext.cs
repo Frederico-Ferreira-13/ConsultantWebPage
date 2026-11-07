@@ -441,6 +441,11 @@ public class ApplicationDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(l => l.RealEstateId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Users>()
+                .WithMany()
+                .HasForeignKey(l => l.ConsultantId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Favorite>(entity =>
@@ -519,6 +524,11 @@ public class ApplicationDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(c => c.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
+            
+            entity.HasOne<Comment>()
+                .WithMany()
+                .HasForeignKey(c => c.ParentCommentId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Testimonials>(entity =>
@@ -569,7 +579,7 @@ public class ApplicationDbContext : DbContext
                 .HasDefaultValue(0);
 
             entity.Property(p => p.Summary)
-                .HasMaxLength(500);
+                .HasMaxLength(500);            
 
             // Preservo por enquanto os índices globais
             // que já existem no modelo anterior.
@@ -582,6 +592,11 @@ public class ApplicationDbContext : DbContext
             entity.HasOne(p => p.Author)
                 .WithMany()
                 .HasForeignKey(p => p.AuthorId)
+                .OnDelete(DeleteBehavior.Restrict);
+            
+            entity.HasOne<Category>()
+                .WithMany()
+                .HasForeignKey(p => p.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

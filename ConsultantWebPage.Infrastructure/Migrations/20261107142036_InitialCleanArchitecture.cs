@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace ConsultantWebPage.Repo.Migrations
+namespace ConsultantWebPage.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
+    public partial class InitialCleanArchitecture : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -31,7 +31,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     CityId = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     CityName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    DistrictName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false)
+                    DistrictName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false, defaultValue: "")
                 },
                 constraints: table =>
                 {
@@ -102,10 +102,10 @@ namespace ConsultantWebPage.Repo.Migrations
                     IsApproved = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
                     FullName = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
                     UserName = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
-                    Email = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
-                    Phone = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     PasswordHash = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Salt = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Email = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
+                    Phone = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     ProfilePicture = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     FacebookUrl = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     InstagramUrl = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -135,10 +135,10 @@ namespace ConsultantWebPage.Repo.Migrations
                     Bio = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ProfileImageUrl = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     YearsOfExperience = table.Column<int>(type: "int", nullable: false),
-                    SocialUrl_Linkedin = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    SocialUrl_X = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    SocialUrl_Facebook = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    SocialUrl_Instagram = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                    SocialURL_LinkedIn = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    SocialURL_Instagram = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    SocialURL_X = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    SocialURL_Facebook = table.Column<string>(type: "nvarchar(max)", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -174,6 +174,12 @@ namespace ConsultantWebPage.Repo.Migrations
                 {
                     table.PrimaryKey("PK_Posts", x => x.PostId);
                     table.ForeignKey(
+                        name: "FK_Posts_Category_CategoryId",
+                        column: x => x.CategoryId,
+                        principalTable: "Category",
+                        principalColumn: "CategoriesId",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_Posts_Users_AuthorId",
                         column: x => x.AuthorId,
                         principalTable: "Users",
@@ -196,6 +202,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     Typology = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Area = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     Condition = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    VisitPreference = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "Pending"),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
@@ -231,27 +238,20 @@ namespace ConsultantWebPage.Repo.Migrations
                     ExternalReferenceId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     Price = table.Column<decimal>(type: "decimal(18,2)", nullable: false),
                     Currency = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false, defaultValue: "EUR"),
-                    Address = table.Column<string>(type: "nvarchar(255)", maxLength: 255, nullable: false),
-                    Address_Number = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "N/A"),
-                    Address_City = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "N/A"),
+                    Address = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Address_Number = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
+                    Address_City = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     PostalCode = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    Address_Country = table.Column<string>(type: "nvarchar(max)", nullable: false, defaultValue: "Portugal"),
-                    Address_Complement = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "Disponível"),
+                    Address_Country = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    Address_Complement = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "Available"),
                     IsFeatured = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    LastCheckDate = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    CitiesCityId = table.Column<int>(type: "int", nullable: true),
-                    RealEstateTypeId1 = table.Column<int>(type: "int", nullable: true)
+                    LastCheckDate = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_RealEstate", x => x.RealEstateId);
-                    table.ForeignKey(
-                        name: "FK_RealEstate_Cities_CitiesCityId",
-                        column: x => x.CitiesCityId,
-                        principalTable: "Cities",
-                        principalColumn: "CityId");
                     table.ForeignKey(
                         name: "FK_RealEstate_Cities_CityId",
                         column: x => x.CityId,
@@ -264,11 +264,6 @@ namespace ConsultantWebPage.Repo.Migrations
                         principalTable: "RealEstateType",
                         principalColumn: "RealEstateTypeId",
                         onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_RealEstate_RealEstateType_RealEstateTypeId1",
-                        column: x => x.RealEstateTypeId1,
-                        principalTable: "RealEstateType",
-                        principalColumn: "RealEstateTypeId");
                     table.ForeignKey(
                         name: "FK_RealEstate_Users_ConsultantId",
                         column: x => x.ConsultantId,
@@ -332,18 +327,24 @@ namespace ConsultantWebPage.Repo.Migrations
                     RealEstateId = table.Column<int>(type: "int", nullable: false),
                     UserId = table.Column<int>(type: "int", nullable: false),
                     CommentText = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    OriginalComment = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     LastUpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     IsEdited = table.Column<bool>(type: "bit", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsApproved = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    OriginalComment = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ParentCommentId = table.Column<int>(type: "int", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Comments", x => x.CommentsId);
+                    table.ForeignKey(
+                        name: "FK_Comments_Comments_ParentCommentId",
+                        column: x => x.ParentCommentId,
+                        principalTable: "Comments",
+                        principalColumn: "CommentsId",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_Comments_RealEstate_RealEstateId",
                         column: x => x.RealEstateId,
@@ -398,8 +399,7 @@ namespace ConsultantWebPage.Repo.Migrations
                     ClientPhone = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Message = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Status = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "Novo"),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    UsersUserId = table.Column<int>(type: "int", nullable: true)
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -411,10 +411,11 @@ namespace ConsultantWebPage.Repo.Migrations
                         principalColumn: "RealEstateId",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_Leads_Users_UsersUserId",
-                        column: x => x.UsersUserId,
+                        name: "FK_Leads_Users_ConsultantId",
+                        column: x => x.ConsultantId,
                         principalTable: "Users",
-                        principalColumn: "UserId");
+                        principalColumn: "UserId",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -459,7 +460,7 @@ namespace ConsultantWebPage.Repo.Migrations
                         column: x => x.CategoriesId,
                         principalTable: "Category",
                         principalColumn: "CategoriesId",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_RealEstateCategories_RealEstate_RealEstateId",
                         column: x => x.RealEstateId,
@@ -476,8 +477,8 @@ namespace ConsultantWebPage.Repo.Migrations
                         .Annotation("SqlServer:Identity", "1, 1"),
                     RealEstateId = table.Column<int>(type: "int", nullable: false),
                     MediaUrl = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    MediaType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    IsMain = table.Column<bool>(type: "bit", nullable: false)
+                    MediaType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false, defaultValue: "image"),
+                    IsMain = table.Column<bool>(type: "bit", nullable: false, defaultValue: false)
                 },
                 constraints: table =>
                 {
@@ -513,6 +514,11 @@ namespace ConsultantWebPage.Repo.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_Comments_ParentCommentId",
+                table: "Comments",
+                column: "ParentCommentId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Comments_RealEstateId",
                 table: "Comments",
                 column: "RealEstateId");
@@ -534,19 +540,24 @@ namespace ConsultantWebPage.Repo.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_Leads_ConsultantId",
+                table: "Leads",
+                column: "ConsultantId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Leads_RealEstateId",
                 table: "Leads",
                 column: "RealEstateId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Leads_UsersUserId",
-                table: "Leads",
-                column: "UsersUserId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Posts_AuthorId",
                 table: "Posts",
                 column: "AuthorId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Posts_CategoryId",
+                table: "Posts",
+                column: "CategoryId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Posts_Slug",
@@ -582,11 +593,6 @@ namespace ConsultantWebPage.Repo.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_RealEstate_CitiesCityId",
-                table: "RealEstate",
-                column: "CitiesCityId");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_RealEstate_CityId",
                 table: "RealEstate",
                 column: "CityId");
@@ -600,11 +606,6 @@ namespace ConsultantWebPage.Repo.Migrations
                 name: "IX_RealEstate_RealEstateTypeId",
                 table: "RealEstate",
                 column: "RealEstateTypeId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_RealEstate_RealEstateTypeId1",
-                table: "RealEstate",
-                column: "RealEstateTypeId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RealEstateCategories_CategoriesId",

@@ -1,4 +1,3 @@
-
 using System;
 using ConsultantWebPage.Domain.Common;
 
