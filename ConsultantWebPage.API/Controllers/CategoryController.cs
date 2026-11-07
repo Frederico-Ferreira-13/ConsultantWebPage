@@ -1,126 +1,283 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.Categories;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Category.Commands.CreateCategory;
+using ConsultantWebPage.Application.UseCases.Category.Commands.UpdateCategory;
+using ConsultantWebPage.Application.UseCases.Category.Commands.DeleteCategory;
+using ConsultantWebPage.Application.UseCases.Category.Queries.GetRootCategories;
+using ConsultantWebPage.Application.UseCases.Category.Queries.GetCategoryById;
+using ConsultantWebPage.Application.UseCases.Category.Queries.GetCategoryByName;
+using ConsultantWebPage.Application.UseCases.Category.Queries.GetCategoryWithSubs;
+using ConsultantWebPage.Application.UseCases.Category.Mappings;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+using CategoryEntity = ConsultantWebPage.Domain.Entities.Category;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para disponibilizar
+/// os endpoints relacionados com as categorias
+/// da plataforma imobiliária.
+///
+/// Utilizo Queries para consultas e Commands
+/// para criar, atualizar e eliminar categorias.
+///
+/// Delego as regras de negócio à Application
+/// e devolvo DTOs ao frontend.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class CategoryController : ControllerBase
+public sealed class CategoryController : ControllerBase
 {
-    private readonly ICategoryServices _categoryServices;
+    private readonly ICommandHandler<
+        CreateCategoryCommand,
+        Result<CategoryEntity>> _createCategory;
 
-    public CategoryController(ICategoryServices categoryServices)
+    private readonly ICommandHandler<
+        UpdateCategoryCommand,
+        Result<CategoryEntity>> _updateCategory;
+
+    private readonly ICommandHandler<
+        DeleteCategoryCommand,
+        Result> _deleteCategory;
+
+    private readonly IQueryHandler<
+        GetRootCategoriesQuery,
+        Result<IEnumerable<CategoryEntity>>> _getRootCategories;
+
+    private readonly IQueryHandler<
+        GetCategoryByIdQuery,
+        Result<CategoryEntity>> _getById;
+
+    private readonly IQueryHandler<
+        GetCategoryByNameQuery,
+        Result<CategoryEntity>> _getByName;
+
+    private readonly IQueryHandler<
+        GetCategoryWithSubsQuery,
+        Result<CategoryEntity>> _getWithSubs;
+
+    public CategoryController(
+        ICommandHandler<
+            CreateCategoryCommand,
+            Result<CategoryEntity>> createCategory,
+
+        ICommandHandler<
+            UpdateCategoryCommand,
+            Result<CategoryEntity>> updateCategory,
+
+        ICommandHandler<
+            DeleteCategoryCommand,
+            Result> deleteCategory,
+
+        IQueryHandler<
+            GetRootCategoriesQuery,
+            Result<IEnumerable<CategoryEntity>>> getRootCategories,
+
+        IQueryHandler<
+            GetCategoryByIdQuery,
+            Result<CategoryEntity>> getById,
+
+        IQueryHandler<
+            GetCategoryByNameQuery,
+            Result<CategoryEntity>> getByName,
+
+        IQueryHandler<
+            GetCategoryWithSubsQuery,
+            Result<CategoryEntity>> getWithSubs)
     {
-        _categoryServices = categoryServices;
+        _createCategory = createCategory
+            ?? throw new ArgumentNullException(nameof(createCategory));
+
+        _updateCategory = updateCategory
+            ?? throw new ArgumentNullException(nameof(updateCategory));
+
+        _deleteCategory = deleteCategory
+            ?? throw new ArgumentNullException(nameof(deleteCategory));
+
+        _getRootCategories = getRootCategories
+            ?? throw new ArgumentNullException(nameof(getRootCategories));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _getByName = getByName
+            ?? throw new ArgumentNullException(nameof(getByName));
+
+        _getWithSubs = getWithSubs
+            ?? throw new ArgumentNullException(nameof(getWithSubs));
     }
 
+    /// <summary>
+    /// Consulta todas as categorias principais.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("root")]
-    public async Task<IActionResult> GetRootCategories()
+    public async Task<IActionResult> GetRootCategories(
+        CancellationToken cancellationToken)
     {
-        var result = await _categoryServices.GetRootCategoriesAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetRootCategoriesQuery();
 
-        return BadRequest(result.Message);
+        var result = await _getRootCategories.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        var response = result.Value!
+            .Select(category => category.ToResponseDto())
+            .ToList();
+
+        return Ok(response);
     }
 
+    /// <summary>
+    /// Consulta uma categoria através do identificador.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _categoryServices.GetCategoryByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetCategoryByIdQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDto());
     }
 
+    /// <summary>
+    /// Pesquisa uma categoria pelo nome,
+    /// tipo e categoria principal.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("by-name/{name}")]
-    public async Task<IActionResult> GetByName(string name)
+    public async Task<IActionResult> GetByName(
+        [FromRoute] string name,
+        [FromQuery] int categoryTypeId,
+        [FromQuery] int? parentCategoryId,
+        CancellationToken cancellationToken)
     {
-        var result = await _categoryServices.GetCategoryByNameAsync(name);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetCategoryByNameQuery(
+            name,
+            categoryTypeId,
+            parentCategoryId);
 
-        return NotFound(result.Message);
+        var result = await _getByName.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDto());
     }
-   
+
+    /// <summary>
+    /// Consulta uma categoria com as suas
+    /// subcategorias diretas.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}/with-subs")]
-    public async Task<IActionResult> GetCategoryWithSubs(int id)
+    public async Task<IActionResult> GetCategoryWithSubs(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _categoryServices.GetCategoryWithSubsAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetCategoryWithSubsQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getWithSubs.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDtoWithSubs());
     }
 
+    /// <summary>
+    /// Cria uma nova categoria.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateCategoryRequest request,
+        CancellationToken cancellationToken)
     {
-        // Instancia o modelo Domain usando o construtor da classe Category
-        var category = new Category(
+        var command = new CreateCategoryCommand(
             request.CategoryName,
             request.CategoryTypeId,
-            request.ParentCategoryId
-        );
+            request.ParentCategoryId);
 
-        var result = await _categoryServices.CreateCategoryAsync(category);
+        var result = await _createCategory.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value!.CategoriesId }, result.Value);
+        var response = result.Value!.ToResponseDto();
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = response.CategoryId },
+            response);
     }
 
+    /// <summary>
+    /// Atualiza uma categoria existente.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateCategoryRequest request)
+    public async Task<IActionResult> Update(
+        [FromRoute] int id,
+        [FromBody] UpdateCategoryRequest request,
+        CancellationToken cancellationToken)
     {
-        // 1. Validar se a categoria existe
-        var currentResult = await _categoryServices.GetCategoryByIdAsync(id);
-        if (!currentResult.IsSuccessful)
-            return NotFound("Categoria não encontrada para atualização.");
-
-        var categoryToUpdate = currentResult.Value!;
-
-        // 2. Usar o método de mutação seguro definido no teu Domain
-        categoryToUpdate.UpdateCategory(
+        var command = new UpdateCategoryCommand(
+            id,
             request.CategoryName,
             request.CategoryTypeId,
-            request.ParentCategoryId
-        );
+            request.ParentCategoryId);
 
-        var result = await _categoryServices.UpdateCategoryAsync(categoryToUpdate);
+        var result = await _updateCategory.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return Ok(result.Value);
+        return Ok(result.Value!.ToResponseDto());
     }
 
+    /// <summary>
+    /// Elimina uma categoria.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _categoryServices.DeleteCategoryAsync(id);
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+        var command = new DeleteCategoryCommand(id);
 
-        return NoContent(); // Resposta padrão 204 para remoções feitas com sucesso
+        var result = await _deleteCategory.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
 }
-
-public record CreateCategoryRequest(
-    string CategoryName,
-    int CategoryTypeId,
-    int? ParentCategoryId
-);
-
-public record UpdateCategoryRequest(
-    string CategoryName,
-    int CategoryTypeId,
-    int? ParentCategoryId
-);

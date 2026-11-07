@@ -1,80 +1,143 @@
-using System.Linq;
-using ConsultantWebPage.Contracts.Interfaces.Services;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.MediaUpload.Commands.UploadImage;
+using ConsultantWebPage.Application.UseCases.MediaUpload.Commands.UploadVideo;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para permitir o upload
+/// de imagens e vídeos na plataforma imobiliária.
+///
+/// Utilizo Commands para delegar o processamento
+/// dos ficheiros à camada Application.
+///
+/// A Infrastructure é responsável pelo envio
+/// dos ficheiros para o serviço de armazenamento.
+///
+/// Exijo autenticação para todas as operações.
+/// </summary>
 [ApiController]
-[Route("api/[Controller]")]
+[Route("api/[controller]")]
 [Authorize]
-public class MediaUploadController : ControllerBase
+public sealed class MediaUploadController : ControllerBase
 {
-    private readonly ICloudService _cloudService;
+    private readonly ICommandHandler<
+        UploadImageCommand,
+        Result<string>> _uploadImage;
 
-    private const long MaxImageSizeBytes = 10 * 1024 * 1024; // 10MB
-    private const long MaxVideoSizeBytes = 100 * 1024 * 1024; // 100MB
+    private readonly ICommandHandler<
+        UploadVideoCommand,
+        Result<string>> _uploadVideo;
 
-    private static readonly string [] AllowedImageContentTypes =
+    private const long MaxImageSizeBytes = 10 * 1024 * 1024;
+    private const long MaxVideoSizeBytes = 100 * 1024 * 1024;
+
+    public MediaUploadController(
+        ICommandHandler<UploadImageCommand, Result<string>> uploadImage,
+        ICommandHandler<UploadVideoCommand, Result<string>> uploadVideo)
     {
-        "image/jpeg", "image/png", "image/webp"
-    };
+        _uploadImage = uploadImage
+            ?? throw new ArgumentNullException(nameof(uploadImage));
 
-    private static readonly string[] AllowedVideoContentTypes =
-    {
-        "video/mp4", "video/webm", "video/quicktime"
-    };
-
-    public MediaUploadController(ICloudService cloudService)
-    {
-        _cloudService = cloudService;
+        _uploadVideo = uploadVideo
+            ?? throw new ArgumentNullException(nameof(uploadVideo));
     }
 
+    /// <summary>
+    /// Recebe uma imagem através de multipart/form-data.
+    ///
+    /// A API valida a existência do ficheiro.
+    /// O CommandHandler executa as restantes
+    /// validações e solicita o armazenamento.
+    /// </summary>
     [HttpPost("image")]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxImageSizeBytes)]
-    public async Task<ActionResult> UploadImage(IFormFile? file)
+    public async Task<IActionResult> UploadImage(
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
     {
-        if (file == null || file.Length == 0)
+        if (file is null || file.Length == 0)
         {
-            return BadRequest("Nenhum ficheiro de imagem foi enviado.");
-        }
-
-        if (!AllowedImageContentTypes.Contains(file.ContentType))
-        {
-            return BadRequest("Tipo de imagem não suportado. Formatos aceites: JPEG, PNG, WebP.");
+            return BadRequest(
+                "Nenhum ficheiro de imagem foi enviado.");
         }
 
         if (file.Length > MaxImageSizeBytes)
         {
-            return BadRequest("A imagem excede o tamanho máximo permitido (10MB).");
+            return BadRequest(
+                "A imagem excede o tamanho máximo de 10 MB.");
         }
 
-        var url = await _cloudService.UploadImageAsync(file);
-        if (string.IsNullOrWhiteSpace(url))
+        await using var stream = file.OpenReadStream();
+
+        var command = new UploadImageCommand(
+            stream,
+            file.FileName,
+            file.ContentType,
+            file.Length);
+
+        var result = await _uploadImage.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(new
         {
-            return StatusCode(500, "Não foi possível concluir o upload da imagem.");
-        }
-
-        return Ok(new { url });
+            url = result.Value
+        });
     }
 
+    /// <summary>
+    /// Recebe um vídeo através de multipart/form-data.
+    ///
+    /// A API valida a existência do ficheiro.
+    /// O CommandHandler executa as restantes
+    /// validações e solicita o armazenamento.
+    /// </summary>
     [HttpPost("video")]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxVideoSizeBytes)]
-    public async Task<IActionResult> UploadVideo( IFormFile? file)
+    public async Task<IActionResult> UploadVideo(
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
     {
-        if (file == null || file.Length == 0)
-            return BadRequest("Nenhum ficheiro de vídeo foi enviado.");
- 
-        if (!AllowedVideoContentTypes.Contains(file.ContentType))
-            return BadRequest("Tipo de vídeo não suportado. Formatos aceites: MP4, WebM, MOV.");
- 
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(
+                "Nenhum ficheiro de vídeo foi enviado.");
+        }
+
         if (file.Length > MaxVideoSizeBytes)
-            return BadRequest("O vídeo excede o tamanho máximo permitido (100MB).");
- 
-        var url = await _cloudService.UploadVideoAsync(file);
-        if (string.IsNullOrWhiteSpace(url))
-            return StatusCode(500, "Não foi possível concluir o upload do vídeo.");
- 
-        return Ok(new { url });
+        {
+            return BadRequest(
+                "O vídeo excede o tamanho máximo de 100 MB.");
+        }
+
+        await using var stream = file.OpenReadStream();
+
+        var command = new UploadVideoCommand(
+            stream,
+            file.FileName,
+            file.ContentType,
+            file.Length);
+
+        var result = await _uploadVideo.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(new
+        {
+            url = result.Value
+        });
     }
 }

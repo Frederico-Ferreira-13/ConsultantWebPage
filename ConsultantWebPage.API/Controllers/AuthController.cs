@@ -1,84 +1,138 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.Auth;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Auth.Commands.Login;
+using ConsultantWebPage.Application.UseCases.Auth.Commands.Logout;
+using ConsultantWebPage.Application.UseCases.Auth.DTOs;
+using ConsultantWebPage.Application.UseCases.Auth.Queries.GetPersistedUser;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para disponibilizar
+/// as operações de autenticação da plataforma.
+///
+/// Utilizo Commands para Login e Logout
+/// e uma Query para consultar o utilizador autenticado.
+///
+/// Delego a lógica de negócio aos handlers da Application.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class AuthController : ControllerBase
+public sealed class AuthController : ControllerBase
 {
-    private readonly IAuthenticationService _authService;
-    private readonly IUsersServices _usersService;
-    private readonly ITokenService _tokenService;
+    private readonly ICommandHandler<
+        LoginCommand,
+        Result<LoginResultDto>> _login;
 
-    public AuthController(IAuthenticationService authService, IUsersServices usersService, 
-        ITokenService tokenService)
+    private readonly ICommandHandler<
+        LogoutCommand,
+        Result> _logout;
+
+    private readonly IQueryHandler<
+        GetPersistedUserQuery,
+        Result<CurrentUserDto>> _getPersistedUser;
+
+    public AuthController(
+        ICommandHandler<LoginCommand, Result<LoginResultDto>> login,
+        ICommandHandler<LogoutCommand, Result> logout,
+        IQueryHandler<GetPersistedUserQuery,
+            Result<CurrentUserDto>> getPersistedUser)
     {
-        _authService = authService;
-        _usersService = usersService;
-        _tokenService = tokenService;
+        _login = login
+            ?? throw new ArgumentNullException(nameof(login));
+
+        _logout = logout
+            ?? throw new ArgumentNullException(nameof(logout));
+
+        _getPersistedUser = getPersistedUser
+            ?? throw new ArgumentNullException(nameof(getPersistedUser));
     }
 
-    // POST api/auth/login
-    // Autenticação → POST porque altera estado (cria sessão/token)
-    // Não é GET porque envia credenciais que não devem ficar na URL
-     [HttpPost("login")]
-    public async Task<IActionResult> Login([FromBody] LoginRequest request)
+    /// <summary>
+    /// Autentica um utilizador e devolve os dados da sessão.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("login")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Identifier) || string.IsNullOrWhiteSpace(request.Password))
-            return BadRequest("Identificador e password são obrigatórios.");
- 
-        var result = await _authService.AuthenticateAsync(request.Identifier, request.Password);
+        var command = new LoginCommand(
+            request.Identifier,
+            request.Password);
+
+        var result = await _login.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-        {
-             if (result.ErrorCode == ErrorCodes.AuthForbidden)
-                return StatusCode(403, result.Message);
-                
-            return Unauthorized(result.Message);
-        }
-            
- 
-        var user = result.Value!;
-        var tokenResponse = _tokenService.GenerateToken(user);
- 
+            return this.ToHttpError(result);
+
+        var login = result.Value!;
+
+        // Preservo o contrato esperado pelo AuthContext.jsx.
         return Ok(new
         {
-            token = tokenResponse.Token,
-            expiration = tokenResponse.Expiration,
+            token = login.Token,
+            expiration = login.Expiration,
             user = new
             {
-                userId = user.UserId,
-                name = user.FullName,
-                userName = user.UserName,
-                email = user.Contact.Email,
-                usersRoleId = user.UsersRoleId
+                userId = login.UserId,
+                name = login.FullName,
+                userName = login.UserName,
+                email = login.Email,
+                usersRoleId = login.UsersRoleId
             }
         });
     }
 
-    // POST api/auth/logout
-    // Logout → POST porque altera estado (invalida sessão)
-     [Authorize]
+    /// <summary>
+    /// Termina a sessão do utilizador autenticado.
+    /// </summary>
+    [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> Logout(
+        CancellationToken cancellationToken)
     {
-        await _authService.LogoutAsync();
+        var command = new LogoutCommand();
+
+        var result = await _logout.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
         return NoContent();
     }
 
-    // GET api/auth/me
+    /// <summary>
+    /// Consulta os dados atuais do utilizador autenticado.
+    /// </summary>
     [Authorize]
     [HttpGet("me")]
-    public async Task<IActionResult> GetCurrentUser()
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetCurrentUser(
+        CancellationToken cancellationToken)
     {
-        var result = await _authService.GetPersistedUserAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value);
- 
-        return Unauthorized(result.Message);
+        var query = new GetPersistedUserQuery();
+
+        var result = await _getPersistedUser.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 }
-
-public record LoginRequest(string Identifier, string Password);

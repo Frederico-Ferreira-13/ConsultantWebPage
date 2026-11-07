@@ -1,124 +1,256 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.RealEstateTypes;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.RealEstateType.Commands.CreateRealEstateType;
+using ConsultantWebPage.Application.UseCases.RealEstateType.Commands.DeleteRealEstateType;
+using ConsultantWebPage.Application.UseCases.RealEstateType.Commands.UpdateRealEstateType;
+using ConsultantWebPage.Application.UseCases.RealEstateType.DTOs;
+using ConsultantWebPage.Application.UseCases.RealEstateType.Queries.CheckTypeNameExists;
+using ConsultantWebPage.Application.UseCases.RealEstateType.Queries.GetAllRealEstateTypes;
+using ConsultantWebPage.Application.UseCases.RealEstateType.Queries.GetRealEstateTypeById;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir
+/// os tipos de imóveis disponíveis na plataforma.
+///
+/// Utilizo Queries para consultar os tipos existentes
+/// e verificar se determinado nome já está registado.
+///
+/// Utilizo Commands para criar, atualizar
+/// e eliminar tipos de imóveis.
+///
+/// Delego as regras de negócio à Application
+/// e utilizo ResultExtensions para converter
+/// os erros em respostas HTTP.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class RealEstateTypeController : ControllerBase
+public sealed class RealEstateTypeController : ControllerBase
 {
-    private readonly IRealEstateServices _realEstateService;
+    private readonly IQueryHandler<
+        GetAllRealEstateTypesQuery,
+        Result<IReadOnlyList<RealEstateTypeResponseDto>>> _getAll;
 
-    public RealEstateTypeController(IRealEstateServices realEstateService)
+    private readonly IQueryHandler<
+        GetRealEstateTypeByIdQuery,
+        Result<RealEstateTypeResponseDto>> _getById;
+
+    private readonly IQueryHandler<
+        CheckTypeNameExistsQuery,
+        Result<bool>> _checkNameExists;
+
+    private readonly ICommandHandler<
+        CreateRealEstateTypeCommand,
+        Result<RealEstateTypeResponseDto>> _create;
+
+    private readonly ICommandHandler<
+        UpdateRealEstateTypeCommand,
+        Result<RealEstateTypeResponseDto>> _update;
+
+    private readonly ICommandHandler<
+        DeleteRealEstateTypeCommand,
+        Result> _delete;
+
+    /// <summary>
+    /// Recebo os handlers através
+    /// de injeção de dependências.
+    /// </summary>
+    public RealEstateTypeController(
+        IQueryHandler<
+            GetAllRealEstateTypesQuery,
+            Result<IReadOnlyList<RealEstateTypeResponseDto>>> getAll,
+
+        IQueryHandler<
+            GetRealEstateTypeByIdQuery,
+            Result<RealEstateTypeResponseDto>> getById,
+
+        IQueryHandler<
+            CheckTypeNameExistsQuery,
+            Result<bool>> checkNameExists,
+
+        ICommandHandler<
+            CreateRealEstateTypeCommand,
+            Result<RealEstateTypeResponseDto>> create,
+
+        ICommandHandler<
+            UpdateRealEstateTypeCommand,
+            Result<RealEstateTypeResponseDto>> update,
+
+        ICommandHandler<
+            DeleteRealEstateTypeCommand,
+            Result> delete)
     {
-        _realEstateService = realEstateService;
+        _getAll = getAll
+            ?? throw new ArgumentNullException(nameof(getAll));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _checkNameExists = checkNameExists
+            ?? throw new ArgumentNullException(nameof(checkNameExists));
+
+        _create = create
+            ?? throw new ArgumentNullException(nameof(create));
+
+        _update = update
+            ?? throw new ArgumentNullException(nameof(update));
+
+        _delete = delete
+            ?? throw new ArgumentNullException(nameof(delete));
     }
-    
+
+    /// <summary>
+    /// Consulta todos os tipos de imóveis disponíveis.
+    ///
+    /// Permito acesso público porque estes tipos
+    /// são utilizados nos filtros do website.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateService.GetAllRealEstateTypesAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetAllRealEstateTypesQuery();
 
-        return BadRequest(result.Message);
-    }
-    
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
-    {
-        var result = await _realEstateService.GetRealEstateTypeByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var result = await _getAll.HandleAsync(
+            query,
+            cancellationToken);
 
-        return NotFound(result.Message);
-    }
-    
-    [HttpGet("exists")]
-    public async Task<IActionResult> CheckNameExists([FromQuery] string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            return BadRequest("O nome não pode estar vazio.");
-
-        var exists = await _realEstateService.TypeNameExistsAsync(name);
-        return Ok(new { exists });
-    }
-
-    
-    [Authorize(Roles = AppRoles.AdminOrConsultant)]
-    [HttpPost]
-    public async Task<IActionResult> Create([FromBody] RealEstateTypeRequest request)
-    {
-        var exists = await _realEstateService.TypeNameExistsAsync(request.TypeName);
-        if (exists)
-            return Conflict($"Já existe um tipo com o nome '{request.TypeName}'.");
-
-        RealEstateType newType;
-        try
-        {
-            newType = new RealEstateType(request.TypeName);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-
-        var result = await _realEstateService.CreateRealEstateTypeAsync(newType);
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
-
-        return CreatedAtAction(nameof(GetById), new { id = result.Value!.RealEstateTypeId }, result.Value);
-    }
-
-    [Authorize(Roles = AppRoles.AdminOrConsultant)]
-    [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] RealEstateTypeRequest request)
-    {
-        var currentResult = await _realEstateService.GetRealEstateTypeByIdAsync(id);
-        if (!currentResult.IsSuccessful)
-            return NotFound("Tipo não encontrado.");
-
-        var isSameName = currentResult.Value!.TypeName
-            .Equals(request.TypeName, StringComparison.OrdinalIgnoreCase);
-
-        if (!isSameName)
-        {
-            var exists = await _realEstateService.TypeNameExistsAsync(request.TypeName);
-            if (exists)
-                return Conflict($"Já existe um tipo com o nome '{request.TypeName}'.");
-        }
-
-        var typeToUpdate = currentResult.Value!;
-
-        try
-        {            
-            typeToUpdate.UpdateRealEstateType(request.TypeName);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-
-        var result = await _realEstateService.UpdateRealEstateTypeAsync(typeToUpdate);
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
         return Ok(result.Value);
     }
-    
+
+    /// <summary>
+    /// Consulta um tipo de imóvel pelo identificador.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetRealEstateTypeByIdQuery(id);
+
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Verifica se já existe um tipo de imóvel
+    /// com o nome indicado.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("exists")]
+    public async Task<IActionResult> CheckNameExists(
+        [FromQuery] string name,
+        CancellationToken cancellationToken)
+    {
+        var query = new CheckTypeNameExistsQuery(name);
+
+        var result = await _checkNameExists.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(new
+        {
+            exists = result.Value
+        });
+    }
+
+    /// <summary>
+    /// Cria um novo tipo de imóvel.
+    ///
+    /// Apenas administradores e consultores
+    /// podem executar esta operação.
+    /// </summary>
+    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    [HttpPost]
+    public async Task<IActionResult> Create(
+        [FromBody] RealEstateTypeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateRealEstateTypeCommand(
+            request.TypeName);
+
+        var result = await _create.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        var response = result.Value!;
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new
+            {
+                id = response.RealEstateTypeId
+            },
+            response);
+    }
+
+    /// <summary>
+    /// Atualiza o nome de um tipo de imóvel existente.
+    /// </summary>
+    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        [FromRoute] int id,
+        [FromBody] RealEstateTypeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateRealEstateTypeCommand(
+            id,
+            request.TypeName);
+
+        var result = await _update.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Elimina um tipo de imóvel existente.
+    ///
+    /// O CommandHandler deve verificar
+    /// se existem imóveis dependentes.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateService.DeleteRealEstateTypeAsync(id);
+        var command = new DeleteRealEstateTypeCommand(id);
+
+        var result = await _delete.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
+            return this.ToHttpError(result);
 
         return NoContent();
     }
 }
-
-public record RealEstateTypeRequest(string TypeName);

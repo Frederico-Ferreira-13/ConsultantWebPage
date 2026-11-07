@@ -1,119 +1,291 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
-using Microsoft.AspNetCore.Mvc;
+
+using ConsultantWebPage.API.Contracts.Requests;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Ratings.Commands.AddOrUpdateRating;
+using ConsultantWebPage.Application.UseCases.Ratings.Commands.DeleteRating;
+using ConsultantWebPage.Application.UseCases.Ratings.DTOs;
+using ConsultantWebPage.Application.UseCases.Ratings.Queries.GetAverageForProperty;
+using ConsultantWebPage.Application.UseCases.Ratings.Queries.GetAverageRatingForConsultant;
+using ConsultantWebPage.Application.UseCases.Ratings.Queries.GetRatingById;
+using ConsultantWebPage.Application.UseCases.Ratings.Queries.GetRatingsByProperty;
+using ConsultantWebPage.Application.UseCases.Ratings.Queries.GetUserRatingForProperty;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir as avaliações
+/// atribuídas pelos utilizadores aos imóveis.
+///
+/// Utilizo Queries para consultar avaliações
+/// individuais e calcular médias de classificação.
+///
+/// Utilizo Commands para registar, atualizar
+/// ou eliminar avaliações.
+///
+/// Delego as regras de negócio e a identificação
+/// do utilizador aos handlers da Application.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class RatingsController : ControllerBase
+public sealed class RatingsController : ControllerBase
 {
-    private readonly IRatingsServices _ratingsService;
-    private readonly IUsersServices _usersService;
+    private readonly IQueryHandler<
+        GetRatingByIdQuery,
+        Result<RatingResponseDto>> _getById;
 
-    public RatingsController(IRatingsServices ratingsServices, IUsersServices usersService)
+    private readonly IQueryHandler<
+        GetRatingsByPropertyQuery,
+        Result<IReadOnlyList<RatingResponseDto>>> _getByProperty;
+
+    private readonly IQueryHandler<
+        GetAverageForPropertyQuery,
+        Result<double>> _getPropertyAverage;
+
+    private readonly IQueryHandler<
+        GetUserRatingForPropertyQuery,
+        Result<RatingResponseDto>> _getMyRating;
+
+    private readonly IQueryHandler<
+        GetAverageRatingForConsultantQuery,
+        Result<double>> _getConsultantAverage;
+
+    private readonly ICommandHandler<
+        AddOrUpdateRatingCommand,
+        Result> _saveRating;
+
+    private readonly ICommandHandler<
+        DeleteRatingCommand,
+        Result> _deleteRating;
+
+    /// <summary>
+    /// Recebo os handlers através de injeção
+    /// de dependências.
+    /// </summary>
+    public RatingsController(
+        IQueryHandler<
+            GetRatingByIdQuery,
+            Result<RatingResponseDto>> getById,
+
+        IQueryHandler<
+            GetRatingsByPropertyQuery,
+            Result<IReadOnlyList<RatingResponseDto>>> getByProperty,
+
+        IQueryHandler<
+            GetAverageForPropertyQuery,
+            Result<double>> getPropertyAverage,
+
+        IQueryHandler<
+            GetUserRatingForPropertyQuery,
+            Result<RatingResponseDto>> getMyRating,
+
+        IQueryHandler<
+            GetAverageRatingForConsultantQuery,
+            Result<double>> getConsultantAverage,
+
+        ICommandHandler<
+            AddOrUpdateRatingCommand,
+            Result> saveRating,
+
+        ICommandHandler<
+            DeleteRatingCommand,
+            Result> deleteRating)
     {
-        _ratingsService = ratingsServices;
-        _usersService = usersService;
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _getByProperty = getByProperty
+            ?? throw new ArgumentNullException(nameof(getByProperty));
+
+        _getPropertyAverage = getPropertyAverage
+            ?? throw new ArgumentNullException(nameof(getPropertyAverage));
+
+        _getMyRating = getMyRating
+            ?? throw new ArgumentNullException(nameof(getMyRating));
+
+        _getConsultantAverage = getConsultantAverage
+            ?? throw new ArgumentNullException(nameof(getConsultantAverage));
+
+        _saveRating = saveRating
+            ?? throw new ArgumentNullException(nameof(saveRating));
+
+        _deleteRating = deleteRating
+            ?? throw new ArgumentNullException(nameof(deleteRating));
     }
 
+    /// <summary>
+    /// Consulta uma avaliação através do identificador.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _ratingsService.GetRatingByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetRatingByIdQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Consulta as avaliações associadas a um imóvel.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("property/{realEstateId:int}")]
-    public async Task<IActionResult> GetByProperty(int realEstateId)
+    public async Task<IActionResult> GetByProperty(
+        [FromRoute] int realEstateId,
+        CancellationToken cancellationToken)
     {
-        var result = await _ratingsService.GetRatingsByPropertyIdAsync(realEstateId);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetRatingsByPropertyQuery(
+            realEstateId);
 
-        return BadRequest(result.Message);
+        var result = await _getByProperty.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Consulta a classificação média de um imóvel.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("property/{realEstateId:int}/average")]
-    public async Task<IActionResult> GetPropertyAverage(int realEstateId)
+    public async Task<IActionResult> GetPropertyAverage(
+        [FromRoute] int realEstateId,
+        CancellationToken cancellationToken)
     {
-        var result = await _ratingsService.GetAverageForPropertyAsync(realEstateId);
-        if (result.IsSuccessful)
-            return Ok(new { average = result.Value });
+        var query = new GetAverageForPropertyQuery(
+            realEstateId);
 
-        return BadRequest(result.Message);
+        var result = await _getPropertyAverage.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(new
+        {
+            average = result.Value
+        });
     }
 
-    [HttpGet("property/{realEstateId:int}/user/{userId:int}")]
-    public async Task<IActionResult> GetUserRatingForProperty(int realEstateId, int userId)
+    /// <summary>
+    /// Consulta a avaliação atribuída pelo utilizador
+    /// autenticado a determinado imóvel.
+    ///
+    /// O UserId é identificado na Application.
+    /// </summary>
+    [Authorize]
+    [HttpGet("property/{realEstateId:int}/me")]
+    public async Task<IActionResult> GetMyRatingForProperty(
+        [FromRoute] int realEstateId,
+        CancellationToken cancellationToken)
     {
-        var result = await _ratingsService.GetUserRatingForPropertyAsync(realEstateId, userId);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetUserRatingForPropertyQuery(
+            realEstateId);
 
-        return NotFound(result.Message);
+        var result = await _getMyRating.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Consulta a classificação média dos imóveis
+    /// associados a determinado consultor.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("consultant/{consultantId:int}/average")]
-    public async Task<IActionResult> GetConsultantAverage(int consultantId)
+    public async Task<IActionResult> GetConsultantAverage(
+        [FromRoute] int consultantId,
+        CancellationToken cancellationToken)
     {
-        var result = await _ratingsService.GetAverageRatingForConsultantAsync(consultantId);
-        if (result.IsSuccessful)
-            return Ok(new { average = result.Value });
+        var query = new GetAverageRatingForConsultantQuery(
+            consultantId);
 
-        return BadRequest(result.Message);
+        var result = await _getConsultantAverage.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(new
+        {
+            average = result.Value
+        });
     }
 
-    // O UserId nunca vem do body — evita que um utilizador avalie "em nome" de outro.
+    /// <summary>
+    /// Regista ou atualiza a avaliação de um imóvel.
+    ///
+    /// O CommandHandler identifica o utilizador
+    /// autenticado e aplica as regras de classificação.
+    /// </summary>
     [Authorize]
     [HttpPost]
-    public async Task<IActionResult> AddOrUpdate([FromBody] AddRatingRequest request)
+    public async Task<IActionResult> AddOrUpdate(
+        [FromBody] AddRatingRequest request,
+        CancellationToken cancellationToken)
     {
-        try
-        {
-            StarRating.Create(request.Stars);
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-
-        var currentUserIdResult = await _usersService.GetCurrentUserIdAsync();
-        if (!currentUserIdResult.IsSuccessful)
-            return Unauthorized("Não foi possível identificar o utilizador.");
-
-        var result = await _ratingsService.AddOrUpdateRatingAsync(
-            currentUserIdResult.Value,
+        var command = new AddOrUpdateRatingCommand(
             request.RealEstateId,
-            request.Stars
-        );
+            request.Stars);
+
+        var result = await _saveRating.HandleAsync(
+            command,
+            cancellationToken);
 
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        // 200 em vez de 201 porque pode ser uma atualização e não uma criação
-        return Ok(new { message = "Avaliação registada com sucesso." });
+        return Ok(new
+        {
+            message = "Avaliação registada com sucesso."
+        });
     }
 
+    /// <summary>
+    /// Elimina uma avaliação existente.
+    ///
+    /// O CommandHandler deve confirmar que
+    /// o utilizador tem permissão para eliminar
+    /// a avaliação indicada.
+    /// </summary>
     [Authorize]
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _ratingsService.DeleteRatingAsync(id);
+        var command = new DeleteRatingCommand(id);
+
+        var result = await _deleteRating.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
+            return this.ToHttpError(result);
 
-        return NoContent(); // 204 — eliminado com sucesso, sem body
+        return NoContent();
     }
-
-    // UserId removido — agora vem sempre do token autenticado.
-    public record AddRatingRequest(
-        int RealEstateId,
-        int Stars
-    );
 }

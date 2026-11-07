@@ -1,77 +1,160 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Models;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.UserSettings;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.UserSettings.Commands.CreateDefaultSettings;
+using ConsultantWebPage.Application.UseCases.UserSettings.Commands.UpdateUserSettings;
+using ConsultantWebPage.Application.UseCases.UserSettings.DTOs;
+using ConsultantWebPage.Application.UseCases.UserSettings.Queries.GetSettingsByUserId;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir
+/// as preferências dos utilizadores.
+///
+/// Utilizo uma Query para consultar as configurações
+/// e Commands para criar as configurações iniciais
+/// e atualizar as preferências existentes.
+///
+/// Delego as regras de negócio e as verificações
+/// de autorização aos handlers da Application.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-[Authorize] // Todas as definições requerem autenticação
-public class UserSettingsController : ControllerBase
+[Authorize]
+public sealed class UserSettingsController : ControllerBase
 {
-    private readonly IUsersServices _usersService;
+    private readonly IQueryHandler<
+        GetSettingsByUserIdQuery,
+        Result<UserSettingsResponseDto>> _getByUser;
 
-    public UserSettingsController(IUsersServices usersService)
+    private readonly ICommandHandler<
+        CreateDefaultSettingsCommand,
+        Result<UserSettingsResponseDto>> _createDefault;
+
+    private readonly ICommandHandler<
+        UpdateUserSettingsCommand,
+        Result> _updateSettings;
+
+    /// <summary>
+    /// Recebo os handlers através
+    /// do sistema de injeção de dependências.
+    /// </summary>
+    public UserSettingsController(
+        IQueryHandler<
+            GetSettingsByUserIdQuery,
+            Result<UserSettingsResponseDto>> getByUser,
+
+        ICommandHandler<
+            CreateDefaultSettingsCommand,
+            Result<UserSettingsResponseDto>> createDefault,
+
+        ICommandHandler<
+            UpdateUserSettingsCommand,
+            Result> updateSettings)
     {
-        _usersService = usersService;
+        _getByUser = getByUser
+            ?? throw new ArgumentNullException(nameof(getByUser));
+
+        _createDefault = createDefault
+            ?? throw new ArgumentNullException(nameof(createDefault));
+
+        _updateSettings = updateSettings
+            ?? throw new ArgumentNullException(nameof(updateSettings));
     }
 
-    // GET api/usersettings/user/{userId}
-    // Definições de um utilizador → GET com sub-rota de contexto
+    /// <summary>
+    /// Consulta as configurações de um utilizador.
+    ///
+    /// O QueryHandler deve verificar se
+    /// o utilizador autenticado tem permissão
+    /// para consultar estas configurações.
+    /// </summary>
     [HttpGet("user/{userId:int}")]
-    public async Task<IActionResult> GetByUser(int userId)
+    public async Task<IActionResult> GetByUser(
+        [FromRoute] int userId,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetSettingsByUserIdAsync(userId);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetSettingsByUserIdQuery(
+            userId);
 
-        return NotFound(result.Message);
+        var result = await _getByUser.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
-    // POST api/usersettings/user/{userId}/default
-    // Cria definições padrão → POST com sub-rota "default"
-    // Chamado automaticamente após registo para criar as definições iniciais
+    /// <summary>
+    /// Cria as configurações predefinidas
+    /// para determinado utilizador.
+    ///
+    /// O CommandHandler deve impedir
+    /// a criação de configurações duplicadas.
+    /// </summary>
     [HttpPost("user/{userId:int}/default")]
-    public async Task<IActionResult> CreateDefault(int userId)
+    public async Task<IActionResult> CreateDefault(
+        [FromRoute] int userId,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.CreateDefaultSettingsAsync(userId);
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+        var command = new CreateDefaultSettingsCommand(
+            userId);
 
-        return StatusCode(201, result.Value);
+        var result = await _createDefault.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            result.Value);
     }
 
-    // PUT api/usersettings/user/{userId}
-    // Atualização completa das definições → PUT porque envias todos os campos
+    /// <summary>
+    /// Atualiza as preferências de um utilizador.
+    ///
+    /// Após a atualização, consulto novamente
+    /// as configurações para devolver ao frontend
+    /// os valores efetivamente guardados.
+    /// </summary>
     [HttpPut("user/{userId:int}")]
-    public async Task<IActionResult> Update(int userId, [FromBody] UpdateSettingsRequest request)
+    public async Task<IActionResult> Update(
+        [FromRoute] int userId,
+        [FromBody] UpdateSettingsRequest request,
+        CancellationToken cancellationToken)
     {
-        var currentResult = await _usersService.GetSettingsByUserIdAsync(userId);
-        if (!currentResult.IsSuccessful)
-            return NotFound("Definições não encontradas.");
+        var command = new UpdateUserSettingsCommand(
+            userId,
+            request.Theme,
+            request.Language,
+            request.ReceiveNotifications);
 
-        var settings = currentResult.Value!;
+        var result = await _updateSettings.HandleAsync(
+            command,
+            cancellationToken);
 
-        try
-        {
-            settings.UpdateSettings(request.Theme, request.Language, request.ReceiveNotifications);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-
-        var result = await _usersService.UpdateUserSettingsAsync(settings);
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return Ok(settings);
+        // Consulto as configurações após a atualização.
+        var query = new GetSettingsByUserIdQuery(
+            userId);
+
+        var updatedResult = await _getByUser.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!updatedResult.IsSuccessful)
+            return this.ToHttpError(updatedResult);
+
+        return Ok(updatedResult.Value);
     }
 }
-
-public record UpdateSettingsRequest(
-    string Theme,
-    string Language,
-    bool ReceiveNotifications
-);

@@ -480,3 +480,24 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# ==========================================
+# ConsultantWebPage - Local configuration
+# ==========================================
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local development settings
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/secrets.json
+
+# Visual Studio generated cache
+*.lscache
+
+# Build artifacts for frontend
+**/node_modules/
+**/dist/

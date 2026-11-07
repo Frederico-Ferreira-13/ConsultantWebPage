@@ -1,113 +1,286 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.City;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Cities.Commands.CreateCity;
+using ConsultantWebPage.Application.UseCases.Cities.Commands.UpdateCity;
+using ConsultantWebPage.Application.UseCases.Cities.Queries.GetCityById;
+using ConsultantWebPage.Application.UseCases.Cities.Queries.GetCityByName;
+using ConsultantWebPage.Application.UseCases.Cities.Queries.GetByDistrict;
+using ConsultantWebPage.Application.UseCases.Cities.Queries.GetAllCities;
+using ConsultantWebPage.Application.UseCases.Cities.Queries.GetAllDistricts;
+using ConsultantWebPage.Application.UseCases.Cities.Mappings;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+using CityEntity = ConsultantWebPage.Domain.Entities.City;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para disponibilizar
+/// os endpoints relacionados com as cidades
+/// e os distritos da plataforma imobiliária.
+///
+/// Utilizo Queries para consultar dados geográficos
+/// e Commands para criar e atualizar cidades.
+///
+/// Delego as regras de negócio à Application
+/// e devolvo DTOs em vez de entidades do Domain.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class CitiesController : ControllerBase
+public sealed class CitiesController : ControllerBase
 {
-    private readonly ICitiesServices _citiesServices;
+    private readonly ICommandHandler<
+        CreateCityCommand,
+        Result<CityEntity>> _createCity;
 
-    public CitiesController(ICitiesServices citiesServices)
+    private readonly ICommandHandler<
+        UpdateCityCommand,
+        Result> _updateCity;
+
+    private readonly IQueryHandler<
+        GetCityByIdQuery,
+        Result<CityEntity>> _getById;
+
+    private readonly IQueryHandler<
+        GetCityByNameQuery,
+        Result<CityEntity>> _getByName;
+
+    private readonly IQueryHandler<
+        GetByDistrictQuery,
+        Result<IEnumerable<CityEntity>>> _getByDistrict;
+
+    private readonly IQueryHandler<
+        GetAllCitiesQuery,
+        Result<IEnumerable<CityEntity>>> _getAllCities;
+
+    private readonly IQueryHandler<
+        GetAllDistrictsQuery,
+        Result<IEnumerable<string>>> _getAllDistricts;
+
+    public CitiesController(
+        ICommandHandler<
+            CreateCityCommand,
+            Result<CityEntity>> createCity,
+
+        ICommandHandler<
+            UpdateCityCommand,
+            Result> updateCity,
+
+        IQueryHandler<
+            GetCityByIdQuery,
+            Result<CityEntity>> getById,
+
+        IQueryHandler<
+            GetCityByNameQuery,
+            Result<CityEntity>> getByName,
+
+        IQueryHandler<
+            GetByDistrictQuery,
+            Result<IEnumerable<CityEntity>>> getByDistrict,
+
+        IQueryHandler<
+            GetAllCitiesQuery,
+            Result<IEnumerable<CityEntity>>> getAllCities,
+
+        IQueryHandler<
+            GetAllDistrictsQuery,
+            Result<IEnumerable<string>>> getAllDistricts)
     {
-        _citiesServices = citiesServices;
+        _createCity = createCity
+            ?? throw new ArgumentNullException(nameof(createCity));
+
+        _updateCity = updateCity
+            ?? throw new ArgumentNullException(nameof(updateCity));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _getByName = getByName
+            ?? throw new ArgumentNullException(nameof(getByName));
+
+        _getByDistrict = getByDistrict
+            ?? throw new ArgumentNullException(nameof(getByDistrict));
+
+        _getAllCities = getAllCities
+            ?? throw new ArgumentNullException(nameof(getAllCities));
+
+        _getAllDistricts = getAllDistricts
+            ?? throw new ArgumentNullException(nameof(getAllDistricts));
     }
-    
+
+    /// <summary>
+    /// Consulta todas as cidades disponíveis.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        CancellationToken cancellationToken)
     {
-        var result = await _citiesServices.GetAllCitiesAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetAllCitiesQuery();
 
-        return BadRequest(result.Message);
+        var result = await _getAllCities.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        var response = result.Value!
+            .Select(city => city.ToResponseDto())
+            .OrderBy(city => city.CityName)
+            .ThenBy(city => city.DistrictName)
+            .ToList();
+
+        return Ok(response);
     }
-    
+
+    /// <summary>
+    /// Consulta uma cidade pelo identificador.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _citiesServices.GetCityByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetCityByIdQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDto());
     }
-    
+
+    /// <summary>
+    /// Pesquisa uma cidade pelo nome e distrito.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("search")]
-    public async Task<IActionResult> GetByName([FromQuery] string name)
+    public async Task<IActionResult> GetByName(
+        [FromQuery] string? name,
+        [FromQuery] string? districtName,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            return BadRequest("O nome da cidade não pode estar vazio.");
+        var query = new GetCityByNameQuery(
+            name ?? string.Empty,
+            districtName ?? string.Empty);
 
-        var result = await _citiesServices.GetCityByNameAsync(name);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var result = await _getByName.HandleAsync(
+            query,
+            cancellationToken);
 
-        return NotFound(result.Message);
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDto());
     }
 
+    /// <summary>
+    /// Consulta as cidades de um distrito.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("district/{districtName}")]
-    public async Task<IActionResult> GetByDistrict(string districtName)
+    public async Task<IActionResult> GetByDistrict(
+        [FromRoute] string districtName,
+        CancellationToken cancellationToken)
     {
-        var result = await _citiesServices.GetByDistrictAsync(districtName);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetByDistrictQuery(districtName);
 
-        return BadRequest(result.Message);
+        var result = await _getByDistrict.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        var response = result.Value!
+            .Select(city => city.ToResponseDto())
+            .OrderBy(city => city.CityName)
+            .ToList();
+
+        return Ok(response);
     }
 
+    /// <summary>
+    /// Consulta a lista de distritos existentes.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("districts")]
-    public async Task<IActionResult> GetAllDistricts()
+    public async Task<IActionResult> GetAllDistricts(
+        CancellationToken cancellationToken)
     {
-        var result = await _citiesServices.GetAllDistrictsAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetAllDistrictsQuery();
 
-        return BadRequest(result.Message);
+        var result = await _getAllDistricts.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
-    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    /// <summary>
+    /// Cria uma cidade no catálogo global.
+    /// </summary>
+    [Authorize(Roles = AppRoles.Admin)]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateCityRequest request)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateCityRequest request,
+        CancellationToken cancellationToken)
     {
-        var validationResult = Cities.Create(request.CityName, request.DistrictName);
-        
-        if (!validationResult.IsSuccessful)
-            return BadRequest(validationResult.Message);
+        var command = new CreateCityCommand(
+            request.CityName,
+            request.DistrictName);
 
-        var result = await _citiesServices.CreateCityAsync(request.CityName, request.DistrictName);
+        var result = await _createCity.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value!.CityId }, result.Value);
+        var response = result.Value!.ToResponseDto();
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = response.CityId },
+            response);
     }
 
-    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    /// <summary>
+    /// Atualiza uma cidade existente.
+    /// </summary>
+    [Authorize(Roles = AppRoles.Admin)]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateCityRequest request)
+    public async Task<IActionResult> Update(
+        [FromRoute] int id,
+        [FromBody] UpdateCityRequest request,
+        CancellationToken cancellationToken)
     {
-        var currentCityResult = await _citiesServices.GetCityByIdAsync(id);
-        if (!currentCityResult.IsSuccessful)
-            return NotFound("Cidade não encontrada para atualização.");
+        var command = new UpdateCityCommand(
+            id,
+            request.CityName,
+            request.DistrictName);
 
-        var cityToUpdate = currentCityResult.Value!;
+        var result = await _updateCity.HandleAsync(
+            command,
+            cancellationToken);
 
-        var domainUpdateResult = cityToUpdate.Update(request.CityName, request.DistrictName);
-        if (!domainUpdateResult.IsSuccessful)
-            return BadRequest(domainUpdateResult.Message);
-
-        var result = await _citiesServices.UpdateCityAsync(id, request.CityName, request.DistrictName);
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return Ok(cityToUpdate);
+        return Ok(new
+        {
+            message = result.Message
+        });
     }
 }
-
-public record CreateCityRequest(string CityName, string DistrictName);
-public record UpdateCityRequest(string CityName, string DistrictName);

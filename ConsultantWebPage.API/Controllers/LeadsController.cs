@@ -1,107 +1,198 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.Leads;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Leads.Commands.AssignLead;
+using ConsultantWebPage.Application.UseCases.Leads.Commands.CreateLead;
+using ConsultantWebPage.Application.UseCases.Leads.Commands.UpdateLeadStatus;
+using ConsultantWebPage.Application.UseCases.Leads.DTOs;
+using ConsultantWebPage.Application.UseCases.Leads.Queries.GetLeadById;
+using ConsultantWebPage.Application.UseCases.Leads.Queries.GetLeadsByConsultant;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir os pedidos de contacto
+/// enviados pelos visitantes aos consultores imobiliários.
+///
+/// Utilizo Commands para criar, atualizar e atribuir Leads
+/// e Queries para consultar os pedidos existentes.
+///
+/// Delego as regras de negócio e as verificações
+/// de acesso aos handlers da Application.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class LeadsController : ControllerBase
+public sealed class LeadsController : ControllerBase
 {
-    private readonly ILeadsServices _leadsService;
+    private readonly ICommandHandler<
+        CreateLeadCommand,
+        Result> _createLead;
 
-    public LeadsController(ILeadsServices leadsService)
+    private readonly ICommandHandler<
+        UpdateLeadStatusCommand,
+        Result> _updateStatus;
+
+    private readonly ICommandHandler<
+        AssignLeadCommand,
+        Result> _assignLead;
+
+    private readonly IQueryHandler<
+        GetLeadByIdQuery,
+        Result<LeadResponseDto>> _getById;
+
+    private readonly IQueryHandler<
+        GetLeadsByConsultantQuery,
+        Result<IReadOnlyList<LeadResponseDto>>> _getByConsultant;
+
+    public LeadsController(
+        ICommandHandler<CreateLeadCommand, Result> createLead,
+        ICommandHandler<UpdateLeadStatusCommand, Result> updateStatus,
+        ICommandHandler<AssignLeadCommand, Result> assignLead,
+        IQueryHandler<GetLeadByIdQuery, Result<LeadResponseDto>> getById,
+        IQueryHandler<GetLeadsByConsultantQuery,
+            Result<IReadOnlyList<LeadResponseDto>>> getByConsultant)
     {
-        _leadsService = leadsService;
+        _createLead = createLead
+            ?? throw new ArgumentNullException(nameof(createLead));
+
+        _updateStatus = updateStatus
+            ?? throw new ArgumentNullException(nameof(updateStatus));
+
+        _assignLead = assignLead
+            ?? throw new ArgumentNullException(nameof(assignLead));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _getByConsultant = getByConsultant
+            ?? throw new ArgumentNullException(nameof(getByConsultant));
     }
-    
+
+    /// <summary>
+    /// Consulta as Leads associadas a um consultor.
+    /// O Handler verifica se o utilizador tem acesso.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpGet("consultant/{consultantId:int}")]
-    public async Task<IActionResult> GetByConsultant(int consultantId)
+    public async Task<IActionResult> GetByConsultant(
+        [FromRoute] int consultantId,
+        CancellationToken cancellationToken)
     {
-        var result = await _leadsService.GetLeadsByConsultantAsync(consultantId);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetLeadsByConsultantQuery(
+            consultantId);
 
-        return BadRequest(result.Message);
+        var result = await _getByConsultant.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Consulta os detalhes de uma Lead pelo identificador.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _leadsService.GetLeadByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetLeadByIdQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Recebe um novo pedido de contacto de um visitante.
+    /// Não exige autenticação.
+    /// </summary>
+    [AllowAnonymous]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateLeadRequest request)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateLeadRequest request,
+        CancellationToken cancellationToken)
     {
-        var contactResult = ContactInfo.Create(request.Email, request.Phone);
-        if (!contactResult.IsSuccessful)
-            return BadRequest(contactResult.Message);
-
-        var leadResult = Leads.Create(
+        var command = new CreateLeadCommand(
             request.RealEstateId,
             request.ConsultantId,
             request.ClientName,
-            contactResult.Value!,
-            request.Message
-        );
+            request.Email,
+            request.Phone,
+            request.Message);
 
-        if (!leadResult.IsSuccessful)
-            return BadRequest(leadResult.Message);
+        var result = await _createLead.HandleAsync(
+            command,
+            cancellationToken);
 
-        var result = await _leadsService.CreateLeadAsync(leadResult.Value!);
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return CreatedAtAction(nameof(GetById), new { id = leadResult.Value!.InquiryId }, leadResult.Value);
+        return Ok(new
+        {
+            message = result.Message
+        });
     }
 
+    /// <summary>
+    /// Atualiza o estado de uma Lead.
+    /// Permite acesso a administradores e consultores autorizados.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPatch("{id:int}/status")]
-    public async Task<IActionResult> UpdateStatus(int id, [FromBody] LeadUpdateStatusRequest request)
+    public async Task<IActionResult> UpdateStatus(
+        [FromRoute] int id,
+        [FromBody] LeadUpdateStatusRequest request,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.NewStatus))
-            return BadRequest("O novo status não pode estar vazio.");
+        var command = new UpdateLeadStatusCommand(
+            id,
+            request.NewStatus);
 
-        var result = await _leadsService.UpdateLeadStatusAsync(id, request.NewStatus);
+        var result = await _updateStatus.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
+            return this.ToHttpError(result);
 
         return NoContent();
     }
 
-    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    /// <summary>
+    /// Atribui uma Lead a um consultor.
+    /// Apenas administradores podem executar esta operação.
+    /// </summary>
+    [Authorize(Roles = AppRoles.Admin)]
     [HttpPatch("{id:int}/assign")]
-    public async Task<IActionResult> AssignConsultant(int id, [FromBody] LeadAssignRequest request)
+    public async Task<IActionResult> AssignConsultant(
+        [FromRoute] int id,
+        [FromBody] LeadAssignRequest request,
+        CancellationToken cancellationToken)
     {
-        if (request.ConsultantId <= 0)
-            return BadRequest("ID de consultor inválido.");
+        var command = new AssignLeadCommand(
+            id,
+            request.ConsultantId);
 
-        var result = await _leadsService.AssignLeadAsync(id, request.ConsultantId);
+        var result = await _assignLead.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
+            return this.ToHttpError(result);
 
         return NoContent();
     }
 }
-
-public record CreateLeadRequest(
-    int? RealEstateId,
-    int? ConsultantId,
-    string ClientName,
-    string Email,
-    string Phone,
-    string Message
-);
-
-public record LeadUpdateStatusRequest(string NewStatus);
-public record LeadAssignRequest(int ConsultantId);

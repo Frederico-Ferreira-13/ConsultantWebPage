@@ -1,76 +1,279 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.Favorite;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Favorites.Commands.AddFavorite;
+using ConsultantWebPage.Application.UseCases.Favorites.Commands.RemoveFavorite;
+using ConsultantWebPage.Application.UseCases.Favorites.Commands.ToggleFavorite;
+using ConsultantWebPage.Application.UseCases.Favorites.Queries.GetUserFavorites;
+using ConsultantWebPage.Application.UseCases.Favorites.Mappings;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+using FavoriteEntity = ConsultantWebPage.Domain.Entities.Favorite;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir os imóveis
+/// guardados nos favoritos dos utilizadores.
+///
+/// Utilizo Queries para consultar os favoritos
+/// e Commands para adicionar, remover ou
+/// alternar o estado de um favorito.
+///
+/// Exijo autenticação em todos os endpoints
+/// e delego as regras de negócio à Application.
+/// </summary>
 [ApiController]
+[Authorize]
 [Route("api/[controller]")]
-public class FavoritesController : ControllerBase
+public sealed class FavoritesController : ControllerBase
 {
-    private readonly IFavoritesServices _favoritesService;
+    private readonly IQueryHandler<
+        GetUserFavoritesQuery,
+        Result<IEnumerable<FavoriteEntity>>> _getUserFavorites;
 
-    public FavoritesController(IFavoritesServices favoritesServices)
+    private readonly ICommandHandler<
+        AddFavoriteCommand,
+        Result> _addFavorite;
+
+    private readonly ICommandHandler<
+        RemoveFavoriteCommand,
+        Result> _removeFavorite;
+
+    private readonly ICommandHandler<
+        ToggleFavoriteCommand,
+        Result<bool>> _toggleFavorite;
+
+    private readonly ICurrentUserService _currentUserService;
+
+    public FavoritesController(
+        IQueryHandler<
+            GetUserFavoritesQuery,
+            Result<IEnumerable<FavoriteEntity>>> getUserFavorites,
+
+        ICommandHandler<
+            AddFavoriteCommand,
+            Result> addFavorite,
+
+        ICommandHandler<
+            RemoveFavoriteCommand,
+            Result> removeFavorite,
+
+        ICommandHandler<
+            ToggleFavoriteCommand,
+            Result<bool>> toggleFavorite,
+
+        ICurrentUserService currentUserService)
     {
-        _favoritesService = favoritesServices;
+        _getUserFavorites = getUserFavorites
+            ?? throw new ArgumentNullException(nameof(getUserFavorites));
+
+        _addFavorite = addFavorite
+            ?? throw new ArgumentNullException(nameof(addFavorite));
+
+        _removeFavorite = removeFavorite
+            ?? throw new ArgumentNullException(nameof(removeFavorite));
+
+        _toggleFavorite = toggleFavorite
+            ?? throw new ArgumentNullException(nameof(toggleFavorite));
+
+        _currentUserService = currentUserService
+            ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
+    /// <summary>
+    /// Consulta os favoritos de um utilizador.
+    /// A Query verifica se o utilizador autenticado
+    /// tem permissão para consultar os dados.
+    /// </summary>
     [HttpGet("{userId:int}")]
-    public async Task<IActionResult> GetUserFavorites(int userId)
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetUserFavorites(
+        [FromRoute] int userId,
+        CancellationToken cancellationToken)
     {
-        var result = await _favoritesService.GetUserFavoritesAsync(userId);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetUserFavoritesQuery(userId);
 
-        return BadRequest(result.Message);
+        var result = await _getUserFavorites.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDtos());
     }
 
+    /// <summary>
+    /// Consulta os favoritos do utilizador autenticado,
+    /// sem receber o UserId através da rota.
+    /// </summary>
+    [HttpGet("me")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetMyFavorites(
+        CancellationToken cancellationToken)
+    {
+        var identityResult =
+            await _currentUserService.GetCurrentUserIdAsync();
+
+        if (!identityResult.IsSuccessful)
+            return this.ToHttpError(identityResult);
+
+        var query = new GetUserFavoritesQuery(
+            identityResult.Value);
+
+        var result = await _getUserFavorites.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value!.ToResponseDtos());
+    }
+
+    /// <summary>
+    /// Adiciona um imóvel aos favoritos.
+    /// O UserId é identificado pelo CommandHandler.
+    /// </summary>
     [HttpPost]
-    public async Task<IActionResult> AddFavorite([FromBody] AddFavoriteRequest request)
-    {        
-        var userIdResult = await _favoritesService.GetCurrentUserIdAsync();
-        if (!userIdResult.IsSuccessful)
-            return Unauthorized("Não foi possível identificar o utilizador.");
+    public async Task<IActionResult> AddFavorite(
+        [FromBody] AddFavoriteRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new AddFavoriteCommand(
+            request.RealEstateId);
 
-        Favorites favorite;
-        try
-        {
-            favorite = new Favorites(userIdResult.Value, request.RealEstateId);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
+        var result = await _addFavorite.HandleAsync(
+            command,
+            cancellationToken);
 
-        var result = await _favoritesService.AddFavoriteAsync(favorite);
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return Created($"api/favorites/{userIdResult.Value}", null);
+        // O Command é idempotente.
+        // Como não devolve um FavoriteId, utilizo 200 OK.
+        return Ok(new
+        {
+            message = result.Message
+        });
     }
 
+    /// <summary>
+    /// Remove um favorito através do FavoriteId.
+    /// Consulta primeiro o imóvel associado,
+    /// porque o Command recebe RealEstateId.
+    /// </summary>
     [HttpDelete("{favoriteId:int}")]
-    public async Task<IActionResult> RemoveFavorite(int favoriteId)
+    public async Task<IActionResult> RemoveFavorite(
+        [FromRoute] int favoriteId,
+        CancellationToken cancellationToken)
     {
-        var result = await _favoritesService.RemoveFavoriteAsync(favoriteId);
-        if (!result.IsSuccessful)
-            return NotFound(result.Message);
+        if (favoriteId <= 0)
+        {
+            return BadRequest(new
+            {
+                message = "O identificador do favorito é inválido."
+            });
+        }
 
-        return NoContent(); // 204 — padrão REST para DELETE bem sucedido
+        // Identifica o utilizador autenticado.
+        var identityResult =
+            await _currentUserService.GetCurrentUserIdAsync();
+
+        if (!identityResult.IsSuccessful)
+            return this.ToHttpError(identityResult);
+
+        // Obtém apenas os favoritos do utilizador.
+        var query = new GetUserFavoritesQuery(
+            identityResult.Value);
+
+        var favoritesResult =
+            await _getUserFavorites.HandleAsync(
+                query,
+                cancellationToken);
+
+        if (!favoritesResult.IsSuccessful)
+            return this.ToHttpError(favoritesResult);
+
+        // Localiza a associação pelo FavoriteId.
+        var favorite = favoritesResult.Value!
+            .FirstOrDefault(item =>
+                item.FavoriteId == favoriteId);
+
+        if (favorite is null)
+        {
+            return NotFound(new
+            {
+                message = "Favorito não encontrado."
+            });
+        }
+
+        // O Command utiliza RealEstateId.
+        var command = new RemoveFavoriteCommand(
+            favorite.RealEstateId);
+
+        var result = await _removeFavorite.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
 
-    [HttpPost("toggle/{realEstateId:int}")]
-    public async Task<IActionResult> ToggleFavorite(int realEstateId)
+    /// <summary>
+    /// Remove diretamente um imóvel dos favoritos
+    /// através do respetivo RealEstateId.
+    /// </summary>
+    [HttpDelete("realestate/{realEstateId:int}")]
+    public async Task<IActionResult> RemoveByRealEstate(
+        [FromRoute] int realEstateId,
+        CancellationToken cancellationToken)
     {
-        var result = await _favoritesService.ToggleFavoriteAsync(realEstateId);
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+        var command = new RemoveFavoriteCommand(
+            realEstateId);
 
-        // Retorna o novo estado: true = adicionado, false = removido
-        return Ok(new { isFavorite = result.Value });
+        var result = await _removeFavorite.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Alterna o estado de favorito de um imóvel.
+    /// Devolve true quando fica guardado
+    /// e false quando é removido.
+    /// </summary>
+    [HttpPost("toggle/{realEstateId:int}")]
+    public async Task<IActionResult> ToggleFavorite(
+        [FromRoute] int realEstateId,
+        CancellationToken cancellationToken)
+    {
+        var command = new ToggleFavoriteCommand(
+            realEstateId);
+
+        var result = await _toggleFavorite.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(new
+        {
+            isFavorite = result.Value
+        });
     }
 }
-
-public record AddFavoriteRequest(int RealEstateId);

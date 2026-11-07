@@ -1,0 +1,3 @@
+namespace ConsultantWebPage.Application.UseCases.RealEstateType.Queries.GetAllRealEstateTypes;
+
+public sealed record GetAllRealEstateTypesQuery;

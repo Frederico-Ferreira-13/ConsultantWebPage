@@ -1,0 +1,3 @@
+namespace ConsultantWebPage.Application.UseCases.CategoryType.Queries.GetAllCategoryTypes;
+
+public record GetAllCategoryTypesQuery;

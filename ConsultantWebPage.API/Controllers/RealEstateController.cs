@@ -1,293 +1,595 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
+
+using ConsultantWebPage.API.Contracts.Requests.RealEstate;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.DTOs;
+using ConsultantWebPage.Application.UseCases.Comments.Commands.CreateComment;
+using ConsultantWebPage.Application.UseCases.Comments.Queries.GetCommentsByRealEstate;
+using ConsultantWebPage.Application.UseCases.RealEstate.Commands.CreateRealEstate;
+using ConsultantWebPage.Application.UseCases.RealEstate.DTOs;
+using ConsultantWebPage.Application.UseCases.RealEstate.Queries.GetAllActivePropertyDetails;
+using ConsultantWebPage.Application.UseCases.RealEstate.Queries.GetPropertyDetails;
+using ConsultantWebPage.Application.UseCases.RealEstate.Queries.ImportFromUrl;
+using ConsultantWebPage.Application.UseCases.RealEstate.Queries.SearchProperties;
+using ConsultantWebPage.Application.UseCases.RealEstateCategories.Commands.AssignCategoryToProperty;
+using ConsultantWebPage.Application.UseCases.RealEstateCategories.Commands.RemoveCategoryFromProperty;
+using ConsultantWebPage.Application.UseCases.RealEstateCategories.Commands.SyncPropertyCategories;
+using ConsultantWebPage.Application.UseCases.RealEstateCategories.DTOs;
+using ConsultantWebPage.Application.UseCases.RealEstateCategories.Queries.GetCategoriesByProperty;
+using ConsultantWebPage.Application.UseCases.RealEstate.Commands.UpdatePropertyStatus;
+using ConsultantWebPage.Domain.Common;
+using ConsultantWebPage.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para disponibilizar
+/// as operações relacionadas com imóveis.
+///
+/// Utilizo Queries para consultas, pesquisas
+/// e importação de dados externos.
+///
+/// Utilizo Commands para criar imóveis
+/// e gerir comentários e categorias.
+///
+/// Delego a lógica de negócio à Application
+/// e centralizo os erros em ResultExtensions.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class RealEstateController : ControllerBase
+public sealed class RealEstateController : ControllerBase
 {
-    private readonly IRealEstateServices _realEstateServices;
-    private readonly IPropertyImportService _importService;
-    private readonly IUsersServices _usersService;
+    private readonly IQueryHandler<
+        GetAllActivePropertyDetailsQuery,
+        Result<PagedResult<RealEstateResponseDto>>> _getAll;
 
-    public RealEstateController(IRealEstateServices realEstateServices,
-        IPropertyImportService importService,
-        IUsersServices usersService)
+    private readonly IQueryHandler<
+        GetPropertyDetailsQuery,
+        Result<RealEstateResponseDto>> _getById;
+
+    private readonly IQueryHandler<
+        SearchPropertiesQuery,
+        Result<PagedResult<RealEstateResponseDto>>> _search;
+
+    private readonly ICommandHandler<
+        CreateRealEstateCommand,
+        Result<RealEstateManagementDto>> _create;
+
+    private readonly IQueryHandler<
+        ImportFromUrlQuery,
+        Result<ImportedPropertyData>> _import;
+
+    private readonly IQueryHandler<
+        GetCommentsByRealEstateQuery,
+        Result<IEnumerable<Comment>>> _getComments;
+
+    private readonly ICommandHandler<
+        CreateCommentCommand,
+        Result<Comment>> _createComment;
+
+    private readonly IQueryHandler<
+        GetCategoriesByPropertyQuery,
+        Result<IReadOnlyList<PropertyCategoryDto>>> _getCategories;
+
+    private readonly ICommandHandler<
+        AssignCategoryToPropertyCommand,
+        Result> _assignCategory;
+
+    private readonly ICommandHandler<
+        RemoveCategoryFromPropertyCommand,
+        Result> _removeCategory;
+
+    private readonly ICommandHandler<
+        SyncPropertyCategoriesCommand,
+        Result> _syncCategories;
+
+    private readonly ICommandHandler<
+        UpdatePropertyStatusCommand,
+        Result> _updateStatus;
+
+    /// <summary>
+    /// Recebo os handlers através de injeção
+    /// de dependências.
+    /// </summary>
+    public RealEstateController(
+        IQueryHandler<
+            GetAllActivePropertyDetailsQuery,
+            Result<PagedResult<RealEstateResponseDto>>> getAll,
+
+        IQueryHandler<
+            GetPropertyDetailsQuery,
+            Result<RealEstateResponseDto>> getById,
+
+        IQueryHandler<
+            SearchPropertiesQuery,
+            Result<PagedResult<RealEstateResponseDto>>> search,
+
+        ICommandHandler<
+            CreateRealEstateCommand,
+            Result<RealEstateManagementDto>> create,
+
+        IQueryHandler<
+            ImportFromUrlQuery,
+            Result<ImportedPropertyData>> import,
+
+        IQueryHandler<
+            GetCommentsByRealEstateQuery,
+            Result<IEnumerable<Comment>>> getComments,
+
+        ICommandHandler<
+            CreateCommentCommand,
+            Result<Comment>> createComment,
+
+        IQueryHandler<
+            GetCategoriesByPropertyQuery,
+            Result<IReadOnlyList<PropertyCategoryDto>>> getCategories,
+
+        ICommandHandler<
+            AssignCategoryToPropertyCommand,
+            Result> assignCategory,
+
+        ICommandHandler<
+            RemoveCategoryFromPropertyCommand,
+            Result> removeCategory,
+
+        ICommandHandler<
+            SyncPropertyCategoriesCommand,
+            Result> syncCategories,
+
+        ICommandHandler<
+            UpdatePropertyStatusCommand,
+            Result> updateStatus)
     {
-        _realEstateServices = realEstateServices;
-        _importService = importService;
-        _usersService = usersService;
+        _getAll = getAll
+            ?? throw new ArgumentNullException(nameof(getAll));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _search = search
+            ?? throw new ArgumentNullException(nameof(search));
+
+        _create = create
+            ?? throw new ArgumentNullException(nameof(create));
+
+        _import = import
+            ?? throw new ArgumentNullException(nameof(import));
+
+        _getComments = getComments
+            ?? throw new ArgumentNullException(nameof(getComments));
+
+        _createComment = createComment
+            ?? throw new ArgumentNullException(nameof(createComment));
+
+        _getCategories = getCategories
+            ?? throw new ArgumentNullException(nameof(getCategories));
+
+        _assignCategory = assignCategory
+            ?? throw new ArgumentNullException(nameof(assignCategory));
+
+        _removeCategory = removeCategory
+            ?? throw new ArgumentNullException(nameof(removeCategory));
+
+        _syncCategories = syncCategories
+            ?? throw new ArgumentNullException(nameof(syncCategories));
+
+        _updateStatus = updateStatus
+            ?? throw new ArgumentNullException(nameof(updateStatus));
     }
 
+    /// <summary>
+    /// Consulta os imóveis ativos de determinado
+    /// consultor, utilizando paginação.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet]
-    public async Task<IActionResult> GetAllRealEstates()
+    public async Task<IActionResult> GetAllRealEstates(
+        [FromQuery] int consultantId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _realEstateServices.GetAllActivePropertiesAsync();
- 
-        // Corrigido para bater certo com a tua classe Result
-        if (result.IsSuccessful)
-            return Ok(result.Value);
- 
-        return BadRequest(result.Message);
-    }
+        var query = new GetAllActivePropertyDetailsQuery(
+            consultantId,
+            page,
+            pageSize);
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
-    {
-        var result = await _realEstateServices.GetPropertyDetailsAsync(id);
- 
+        var result = await _getAll.HandleAsync(
+            query,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
- 
+            return this.ToHttpError(result);
+
         return Ok(result.Value);
     }
- 
 
+    /// <summary>
+    /// Consulta os detalhes públicos de um imóvel.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        [FromQuery] int consultantId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetPropertyDetailsQuery(
+            consultantId,
+            id);
+
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Pesquisa imóveis por texto, localização,
+    /// categoria, preço e número de quartos.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("search")]
-    public async Task<IActionResult> SearchProperties([FromQuery] string? city,
+    public async Task<IActionResult> SearchProperties(
+        [FromQuery] int consultantId,
+        [FromQuery] string? searchTerm,
+        [FromQuery] int? cityId,
+        [FromQuery] int? categoryId,
+        [FromQuery] decimal? minPrice,
         [FromQuery] decimal? maxPrice,
-        [FromQuery] int? rooms)
+        [FromQuery] int? rooms,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _realEstateServices.SearchPropertiesAsync(city ?? string.Empty,
-            maxPrice, rooms);
- 
+        var query = new SearchPropertiesQuery(
+            ConsultantId: consultantId,
+            SearchTerm: searchTerm,
+            CityId: cityId,
+            CategoryId: categoryId,
+            MinPrice: minPrice,
+            MaxPrice: maxPrice,
+            Rooms: rooms,
+            Page: page,
+            PageSize: pageSize);
+
+        var result = await _search.HandleAsync(
+            query,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
+            return this.ToHttpError(result);
+
         return Ok(result.Value);
     }
- 
+
+    /// <summary>
+    /// Consulta os imóveis associados
+    /// a determinada categoria.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("category/{categoryId:int}")]
-    public async Task<IActionResult> GetByCategoryId(int categoryId)
+    public async Task<IActionResult> GetByCategoryId(
+        [FromRoute] int categoryId,
+        [FromQuery] int consultantId,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.GetPropertiesByCategoryIdAsync(categoryId);
- 
+        var query = new SearchPropertiesQuery(
+            ConsultantId: consultantId,
+            CategoryId: categoryId);
+
+        var result = await _search.HandleAsync(
+            query,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
+            return this.ToHttpError(result);
+
         return Ok(result.Value);
     }
- 
-    // Só o consultor/admin autenticado pode criar imóveis.
-    // Faltava aqui — permitia criação anónima de imóveis.
+
+    /// <summary>
+    /// Cria um novo imóvel.
+    ///
+    /// O CommandHandler deve associar o imóvel
+    /// ao consultor autenticado e verificar
+    /// as respetivas permissões.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateRealEstateRequest request)
+    public async Task<IActionResult> Create(
+        [FromBody] CreateRealEstateRequest request,
+        CancellationToken cancellationToken)
     {
-        try
-        {
-            var priceResult = Money.Create(request.Price, request.Currency ?? "EUR");
-            if (!priceResult.IsSuccessful)
-                return BadRequest(priceResult.Error.Message);
- 
-            var addressResult = Address.Create(
-                request.Street, request.Number, request.City,
-                request.PostalCode, request.Country, request.Complement);
- 
-            if (!addressResult.IsSuccessful)
-                return BadRequest(addressResult.Error.Message);
- 
-            var propertyResult = RealEstate.Create(
-                realEstateTypeId: request.RealEstateTypeId,
-                consultantId: request.ConsultantId,
-                cityId: request.CityId,
-                title: request.Title,
-                description: request.Description,
-                thumbnailUrl: request.ThumbnailUrl,
-                externalSourceUrl: request.ExternalSourceUrl,
-                externalReferenceId: request.ExternalReferenceId,
-                price: priceResult.Value!,
-                address: addressResult.Value!,
-                status: request.Status ?? "Disponível",
-                isFeatured: request.IsFeatured
-            );
- 
-            if (!propertyResult.IsSuccessful)
-                return BadRequest(propertyResult.Error.Message);
- 
-            var result = await _realEstateServices.CreatePropertyAsync(propertyResult.Value!, request.ConsultantId);
- 
-            if (!result.IsSuccessful)
-                return BadRequest(result.Message);
- 
-            return CreatedAtAction(nameof(GetById), new { id = result.Value!.RealEstateId }, result.Value);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest($"Ocorreu um erro ao criar o imóvel: {ex.Message}");
-        }
+        var address = new RealEstateAddressInput(
+            request.Street,
+            request.Number,
+            request.City,
+            request.PostalCode,
+            request.Country,
+            request.Complement);
+
+        var command = new CreateRealEstateCommand(
+            request.RealEstateTypeId,
+            request.CityId,
+            request.Title,
+            request.Description,
+            request.ThumbnailUrl,
+            request.ExternalSourceUrl,
+            request.ExternalReferenceId,
+            request.Price,
+            request.Currency ?? "EUR",
+            address,
+            request.IsFeatured);
+
+        var result = await _create.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            result.Value);
     }
- 
+
+    /// <summary>
+    /// Atualiza o estado de um imóvel.
+    ///
+    /// Pendente: concluir o respetivo
+    /// CommandHandler na Application.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPatch("{id:int}/status")]
-    public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateStatusRequest request)
+    public async Task<IActionResult> UpdateStatus(
+        [FromRoute] int id,
+        [FromBody] UpdateStatusRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.UpdatePropertyStatusAsync(id, request.IsActive);
+        var command = new UpdatePropertyStatusCommand(
+            id,
+            request.IsActive);
+
+        var result = await _updateStatus.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
- 
-    // Pedido de informação — mantém-se público (visitante anónimo/não registado).
-    // Não precisa de UserId porque gera diretamente um Lead com o contacto fornecido.
+
+    /// <summary>
+    /// Recebe um pedido de informação
+    /// relacionado com determinado imóvel.
+    ///
+    /// Pendente: criar o respetivo Use Case.
+    /// </summary>
+    [AllowAnonymous]
     [HttpPost("{id:int}/information")]
-    public async Task<IActionResult> RequestInformation(int id, [FromBody] RequestInformationRequest request)
+    public IActionResult RequestInformation(
+        [FromRoute] int id,
+        [FromBody] RequestInformationRequest request)
     {
-        var result = await _realEstateServices.RequestInformationAsync(
-            id, request.ClientName, request.ClientEmail, request.Message);
- 
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+        return StatusCode(
+            StatusCodes.Status501NotImplemented,
+            new
+            {
+                message =
+                    "O pedido de informação ainda " +
+                    "não tem um Use Case implementado."
+            });
     }
- 
-    // Agendar visita exige conta — o clientId vem sempre do token, nunca do body.
+
+    /// <summary>
+    /// Permite solicitar o agendamento
+    /// de uma visita a um imóvel.
+    ///
+    /// Pendente: criar o respetivo Use Case.
+    /// </summary>
     [Authorize]
     [HttpPost("{id:int}/visit")]
-    public async Task<IActionResult> ScheduleVisit(int id, [FromBody] ScheduleVisitRequest request)
+    public IActionResult ScheduleVisit(
+        [FromRoute] int id,
+        [FromBody] ScheduleVisitRequest request)
     {
-        var currentUserIdResult = await _usersService.GetCurrentUserIdAsync();
-        if (!currentUserIdResult.IsSuccessful)
-            return Unauthorized("Não foi possível identificar o utilizador.");
- 
-        var result = await _realEstateServices.ScheduleVisitAsync(id, currentUserIdResult.Value, request.PreferredDate);
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+        return StatusCode(
+            StatusCodes.Status501NotImplemented,
+            new
+            {
+                message =
+                    "O agendamento de visitas ainda " +
+                    "não está implementado na Application."
+            });
     }
- 
+
+    /// <summary>
+    /// Consulta os comentários públicos
+    /// de determinado imóvel.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}/comments")]
-    public async Task<IActionResult> GetComments(int id)
+    public async Task<IActionResult> GetComments(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.GetCommentsAsync(id);
+        var query = new GetCommentsByRealEstateQuery(id);
+
+        var result = await _getComments.HandleAsync(
+            query,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
+            return this.ToHttpError(result);
+
         return Ok(result.Value);
     }
- 
-    // Comentar exige conta — o UserId vem sempre do token, nunca do body.
+
+    /// <summary>
+    /// Adiciona um comentário a determinado imóvel.
+    ///
+    /// A identificação do autor é realizada
+    /// pelo CommandHandler.
+    /// </summary>
     [Authorize]
     [HttpPost("{id:int}/comments")]
-    public async Task<IActionResult> AddComment(int id, [FromBody] AddCommentRequest request)
+    public async Task<IActionResult> AddComment(
+        [FromRoute] int id,
+        [FromBody] AddCommentRequest request,
+        CancellationToken cancellationToken)
     {
-        var currentUserIdResult = await _usersService.GetCurrentUserIdAsync();
-        if (!currentUserIdResult.IsSuccessful)
-            return Unauthorized("Não foi possível identificar o utilizador.");
- 
-        var result = await _realEstateServices.AddCommentAsync(id, currentUserIdResult.Value, request.CommentText);
+        var command = new CreateCommentCommand(
+            id,
+            request.CommentText,
+            null);
+
+        var result = await _createComment.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+            return this.ToHttpError(result);
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            result.Value);
     }
- 
+
+    /// <summary>
+    /// Consulta as categorias associadas
+    /// a determinado imóvel.
+    /// </summary>
+    [AllowAnonymous]
     [HttpGet("{id:int}/categories")]
-    public async Task<IActionResult> GetCategories(int id)
+    public async Task<IActionResult> GetCategories(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.GetCategoriesByPropertyIdAsync(id);
+        var query = new GetCategoriesByPropertyQuery(id);
+
+        var result = await _getCategories.HandleAsync(
+            query,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
+            return this.ToHttpError(result);
+
         return Ok(result.Value);
     }
- 
+
+    /// <summary>
+    /// Associa uma categoria a um imóvel.
+    ///
+    /// O Handler deve verificar se o utilizador
+    /// pode modificar o imóvel.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPost("{id:int}/categories/{categoryId:int}")]
-    public async Task<IActionResult> AssignCategory(int id, int categoryId)
+    public async Task<IActionResult> AssignCategory(
+        [FromRoute] int id,
+        [FromRoute] int categoryId,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.AssignCategoryToPropertyAsync(id, categoryId);
+        var command = new AssignCategoryToPropertyCommand(
+            id,
+            categoryId);
+
+        var result = await _assignCategory.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+            return this.ToHttpError(result);
+
+        return StatusCode(
+            StatusCodes.Status201Created,
+            new
+            {
+                realEstateId = id,
+                categoryId
+            });
     }
- 
+
+    /// <summary>
+    /// Remove uma categoria de um imóvel.
+    ///
+    /// O Handler deve verificar as permissões
+    /// do utilizador autenticado.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpDelete("{id:int}/categories/{categoryId:int}")]
-    public async Task<IActionResult> RemoveCategory(int id, int categoryId)
+    public async Task<IActionResult> RemoveCategory(
+        [FromRoute] int id,
+        [FromRoute] int categoryId,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.RemoveCategoryFromPropertyAsync(id, categoryId);
+        var command = new RemoveCategoryFromPropertyCommand(
+            id,
+            categoryId);
+
+        var result = await _removeCategory.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
- 
+
+    /// <summary>
+    /// Sincroniza todas as categorias
+    /// associadas a determinado imóvel.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPut("{id:int}/categories")]
-    public async Task<IActionResult> SyncCategories(int id, [FromBody] RealEstateSyncCategoriesRequest request)
+    public async Task<IActionResult> SyncCategories(
+        [FromRoute] int id,
+        [FromBody] RealEstateSyncCategoriesRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await _realEstateServices.SyncPropertyCategoriesAsync(id, request.CategoryIds);
+        var command = new SyncPropertyCategoriesCommand(
+            id,
+            request.CategoryIds);
+
+        var result = await _syncCategories.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(result.Message);
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
- 
+
+    /// <summary>
+    /// Importa os dados de um anúncio externo
+    /// sem os guardar na base de dados.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpPost("import")]
-    public async Task<IActionResult> ImportFromUrl([FromBody] ImportPropertyRequest request)
+    public async Task<IActionResult> ImportFromUrl(
+        [FromBody] ImportPropertyRequest request,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Url))
-            return BadRequest("O URL é obrigatório.");
- 
-        var result = await _importService.ImportFromUrlAsync(request.Url);
- 
-        if (!result.Success)
-            return BadRequest(new { message = "Não foi possível importar dados deste URL.", warnings = result.Warnings });
- 
-        return Ok(result);
+        var query = new ImportFromUrlQuery(
+            request.Url);
+
+        var result = await _import.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 }
- 
-public record CreateRealEstateRequest(
-    int RealEstateTypeId,
-    int ConsultantId,
-    int CityId,
-    string Title,
-    string? Description,
-    string? ThumbnailUrl,
-    string? ExternalSourceUrl,
-    string? ExternalReferenceId,
-    decimal Price,
-    string? Currency,
-    string Street,
-    string Number,
-    string City,
-    string PostalCode,
-    string Country,
-    string? Complement,
-    string? Status,
-    bool IsFeatured
-);
- 
-public record UpdateStatusRequest(bool IsActive);
- 
-public record RequestInformationRequest(
-    string ClientName,
-    string ClientEmail,
-    string Message
-);
- 
-// ClientId removido — agora vem sempre do token autenticado.
-public record ScheduleVisitRequest(
-    DateTime PreferredDate
-);
- 
-// UserId removido — agora vem sempre do token autenticado.
-public record AddCommentRequest(
-    string CommentText
-);
- 
-public record RealEstateSyncCategoriesRequest(IEnumerable<int> CategoryIds);
- 
-public record ImportPropertyRequest(string Url);

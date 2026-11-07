@@ -1,285 +1,400 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using ConsultantWebPage.Core.Models.ValueObjects;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.Users.Commands.ActivateUser;
+using ConsultantWebPage.Application.UseCases.Users.Commands.ApproveUser;
+using ConsultantWebPage.Application.UseCases.Users.Commands.ChangeUserPassword;
+using ConsultantWebPage.Application.UseCases.Users.Commands.DeactivateUser;
+using ConsultantWebPage.Application.UseCases.Users.Commands.RegisterUser;
+using ConsultantWebPage.Application.UseCases.Users.Commands.UpdateUserProfile;
+using ConsultantWebPage.Application.UseCases.Users.DTOs;
+using ConsultantWebPage.Application.UseCases.Users.Queries.GetAllUsers;
+using ConsultantWebPage.Application.UseCases.Users.Queries.GetCurrentUser;
+using ConsultantWebPage.Application.UseCases.Users.Queries.GetPendingUsers;
+using ConsultantWebPage.Application.UseCases.Users.Queries.GetUserById;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir os utilizadores
+/// registados na plataforma imobiliária.
+///
+/// Utilizo Queries para consultar utilizadores
+/// e Commands para registar, atualizar, aprovar,
+/// ativar e desativar contas.
+///
+/// Delego as regras de negócio, a identificação
+/// do utilizador e as verificações de autorização
+/// aos handlers da Application.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public class UsersController : ControllerBase
+public sealed class UsersController : ControllerBase
 {
-    private readonly IUsersServices _usersService;
+    private readonly IQueryHandler<
+        GetAllUsersQuery,
+        Result<IReadOnlyList<UserResponseDto>>> _getAll;
 
-    public UsersController(IUsersServices usersService)
+    private readonly IQueryHandler<
+        GetUserByIdQuery,
+        Result<UserResponseDto>> _getById;
+
+    private readonly IQueryHandler<
+        GetCurrentUserQuery,
+        Result<UserResponseDto>> _getCurrentUser;
+
+    private readonly IQueryHandler<
+        GetPendingUsersQuery,
+        Result<IReadOnlyList<UserResponseDto>>> _getPending;
+
+    private readonly ICommandHandler<
+        RegisterUserCommand,
+        Result<UserResponseDto>> _register;
+
+    private readonly ICommandHandler<
+        UpdateUserProfileCommand,
+        Result> _updateProfile;
+
+    private readonly ICommandHandler<
+        ChangeUserPasswordCommand,
+        Result> _changePassword;
+
+    private readonly ICommandHandler<
+        ApproveUserCommand,
+        Result<bool>> _approve;
+
+    private readonly ICommandHandler<
+        ActivateUserCommand,
+        Result> _activate;
+
+    private readonly ICommandHandler<
+        DeactivateUserCommand,
+        Result> _deactivate;
+
+    /// <summary>
+    /// Recebo os handlers através
+    /// do sistema de injeção de dependências.
+    /// </summary>
+    public UsersController(
+        IQueryHandler<
+            GetAllUsersQuery,
+            Result<IReadOnlyList<UserResponseDto>>> getAll,
+
+        IQueryHandler<
+            GetUserByIdQuery,
+            Result<UserResponseDto>> getById,
+
+        IQueryHandler<
+            GetCurrentUserQuery,
+            Result<UserResponseDto>> getCurrentUser,
+
+        IQueryHandler<
+            GetPendingUsersQuery,
+            Result<IReadOnlyList<UserResponseDto>>> getPending,
+
+        ICommandHandler<
+            RegisterUserCommand,
+            Result<UserResponseDto>> register,
+
+        ICommandHandler<
+            UpdateUserProfileCommand,
+            Result> updateProfile,
+
+        ICommandHandler<
+            ChangeUserPasswordCommand,
+            Result> changePassword,
+
+        ICommandHandler<
+            ApproveUserCommand,
+            Result<bool>> approve,
+
+        ICommandHandler<
+            ActivateUserCommand,
+            Result> activate,
+
+        ICommandHandler<
+            DeactivateUserCommand,
+            Result> deactivate)
     {
-        _usersService = usersService;
+        _getAll = getAll
+            ?? throw new ArgumentNullException(nameof(getAll));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _getCurrentUser = getCurrentUser
+            ?? throw new ArgumentNullException(nameof(getCurrentUser));
+
+        _getPending = getPending
+            ?? throw new ArgumentNullException(nameof(getPending));
+
+        _register = register
+            ?? throw new ArgumentNullException(nameof(register));
+
+        _updateProfile = updateProfile
+            ?? throw new ArgumentNullException(nameof(updateProfile));
+
+        _changePassword = changePassword
+            ?? throw new ArgumentNullException(nameof(changePassword));
+
+        _approve = approve
+            ?? throw new ArgumentNullException(nameof(approve));
+
+        _activate = activate
+            ?? throw new ArgumentNullException(nameof(activate));
+
+        _deactivate = deactivate
+            ?? throw new ArgumentNullException(nameof(deactivate));
     }
 
+    /// <summary>
+    /// Consulta todos os utilizadores registados.
+    ///
+    /// O handler deve aplicar as regras
+    /// de visibilidade dos dados pessoais.
+    /// </summary>
     [Authorize(Roles = AppRoles.AdminOrConsultant)]
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetAllUsersAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value!.Select(UserResponse.FromEntity));
+        var query = new GetAllUsersQuery();
 
-        return BadRequest(result.Message);
+        var result = await _getAll.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
-    // GET api/users/{id}
-    // Perfil de um utilizador → GET + id na rota
+    /// <summary>
+    /// Consulta um utilizador através
+    /// do respetivo identificador.
+    /// </summary>
     [Authorize]
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetUserByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetUserByIdQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
-    // GET api/users/me
-    // Utilizador autenticado atual → GET, rota fixa "me"
-    // Separado do GetById para não exigir que o cliente conheça o seu próprio id
+    /// <summary>
+    /// Consulta o perfil do utilizador autenticado.
+    ///
+    /// A identidade é obtida pela Application,
+    /// não através de um identificador enviado
+    /// pelo frontend.
+    /// </summary>
     [Authorize]
     [HttpGet("me")]
-    public async Task<IActionResult> GetCurrentUser()
+    public async Task<IActionResult> GetCurrentUser(
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetCurrentUserAsync();
-        if (result.IsSuccessful)
-            return Ok(UserResponse.FromEntity(result.Value!));
- 
-        return Unauthorized(result.Message);
+        var query = new GetCurrentUserQuery();
+
+        var result = await _getCurrentUser.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
-    // GET api/users/pending
-    // Lista utilizadores pendentes de aprovação → GET com sub-rota descritiva
-    // Só admins devem aceder a esta rota
-    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    /// <summary>
+    /// Consulta os utilizadores pendentes de aprovação.
+    /// Acesso reservado aos administradores.
+    /// </summary>
+    [Authorize(Roles = AppRoles.Admin)]
     [HttpGet("pending")]
-    public async Task<IActionResult> GetPending()
+    public async Task<IActionResult> GetPending(
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetPendingUsersAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value!.Select(UserResponse.FromEntity));
- 
-        return BadRequest(result.Message);
+        var query = new GetPendingUsersQuery();
+
+        var result = await _getPending.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
 
-    // GET api/users/exists/email?email=...
-    // Verifica se email já existe → GET com query string
-    // Útil para validação em tempo real no formulário de registo
-    [HttpGet("exists/email")]
-    public async Task<IActionResult> CheckEmailExists([FromQuery] string email)
-    {
-        if (string.IsNullOrWhiteSpace(email))
-            return BadRequest("O email não pode estar vazio.");
-
-        var exists = await _usersService.UserExistsByEmailAsync(email);
-        return Ok(new { exists });
-    }
-
-    // GET api/users/exists/username?username=...
-    // Verifica se username já existe → GET com query string
-     [HttpGet("exists/username")]
-    public async Task<IActionResult> CheckUsernameUnique([FromQuery] string username)
-    {
-        if (string.IsNullOrWhiteSpace(username))
-            return BadRequest("O username não pode estar vazio.");
-
-        var isUnique = await _usersService.IsUserNameUniqueAsync(username);
-        return Ok(new { isUnique });
-    }
-
-    // POST api/users/register
-    // Registo de novo utilizador → POST sem autenticação
-    // Sub-rota "register" porque POST /users poderia colidir com criação admin
+    /// <summary>
+    /// Regista um novo utilizador na plataforma.
+    ///
+    /// Não exige autenticação porque o utilizador
+    /// ainda não possui uma conta.
+    /// </summary>
+    [AllowAnonymous]
     [HttpPost("register")]
-    public async Task<IActionResult> Register([FromBody] RegisterUserRequest request)
+    public async Task<IActionResult> Register(
+        [FromBody] RegisterUserRequest request,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.RegisterUserAsync(
+        var command = new RegisterUserCommand(
             request.UserName,
             request.FullName,
             request.Email,
-            request.Password
-        );
+            request.PhoneNumber,
+            request.Password);
+
+        var result = await _register.HandleAsync(
+            command,
+            cancellationToken);
 
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-         return CreatedAtAction(nameof(GetById), new { id = result.Value!.UserId }, 
-            UserResponse.FromEntity(result.Value!));
+        return StatusCode(
+            StatusCodes.Status201Created,
+            result.Value);
     }
 
-    // PUT api/users/{id}
-    // Atualização completa do perfil → PUT com todos os campos editáveis
+    /// <summary>
+    /// Atualiza o perfil do utilizador autenticado.
+    ///
+    /// O CommandHandler identifica o utilizador
+    /// através da sessão autenticada.
+    /// </summary>
     [Authorize]
-    [HttpPut("{id:int}")]
-    public async Task<IActionResult> UpdateProfile(int id, [FromBody] UpdateProfileRequest request)
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateProfile(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
     {
-        var currentResult = await _usersService.GetUserByIdAsync(id);
-        if (!currentResult.IsSuccessful)
-            return NotFound("Utilizador não encontrado.");
- 
-        var user = currentResult.Value!;
- 
-        try
-        {
-            user.UpdateUserName(request.UserName);
-            user.UpdateSocialLinks(request.FacebookUrl, request.InstagramUrl, request.XUrl);
- 
-            if (request.ProfilePicture != null)
-                user.UpdateProfilePicture(request.ProfilePicture);
- 
-            if (request.Email != null || request.Phone != null)
-            {
-                var contactResult = ContactInfo.Create(
-                    request.Email ?? user.Contact.Email,
-                    request.Phone ?? user.Contact.PhoneNumber
-                );
-                if (!contactResult.IsSuccessful)
-                    return BadRequest(contactResult.Message);
- 
-                user.UpdateContact(contactResult.Value!);
-            }
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(ex.Message);
-        }
- 
-        var result = await _usersService.UpdateUserProfileAsync(user);
+        var command = new UpdateUserProfileCommand(
+            request.FullName,
+            request.UserName,
+            request.Email,
+            request.PhoneNumber,
+            request.ProfilePicture,
+            request.FacebookUrl,
+            request.InstagramUrl,
+            request.XUrl);
+
+        var result = await _updateProfile.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return Ok(UserResponse.FromEntity(user));
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
 
-    // PATCH api/users/{id}/password
-    // Alteração de password → PATCH porque só um aspeto muda
+    /// <summary>
+    /// Altera a palavra-passe do utilizador autenticado.
+    ///
+    /// O CommandHandler deve verificar a palavra-passe
+    /// atual antes de guardar a nova.
+    /// </summary>
     [Authorize]
-    [HttpPatch("{id:int}/password")]
-    public async Task<IActionResult> ChangePassword(int id, [FromBody] ChangePasswordRequest request)
+    [HttpPatch("me/password")]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.OldPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
-            return BadRequest("Password antiga e nova são obrigatórias.");
- 
-        var result = await _usersService.ChangeUserPasswordAsync(id, request.OldPassword, request.NewPassword);
+        var command = new ChangeUserPasswordCommand(
+            request.OldPassword,
+            request.NewPassword);
+
+        var result = await _changePassword.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
- 
-        return NoContent(); // 204 — password alterada com sucesso
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
 
-    // PATCH api/users/{id}/approve
-    // Aprovação de utilizador → PATCH porque só IsApproved muda
+    /// <summary>
+    /// Aprova o registo de um utilizador.
+    /// Acesso reservado aos administradores.
+    /// </summary>
     [Authorize(Roles = AppRoles.Admin)]
     [HttpPatch("{id:int}/approve")]
-    public async Task<IActionResult> Approve(int id)
+    public async Task<IActionResult> Approve(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.ApproveUserAsync(id);
+        var command = new ApproveUserCommand(id);
+
+        var result = await _approve.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
- 
-        return NoContent(); // 204 — aprovação bem sucedida
+            return this.ToHttpError(result);
+
+        return NoContent();
     }
 
-    // PATCH api/users/{id}/deactivate
-    // Desativar utilizador → PATCH porque só IsActive muda
+    /// <summary>
+    /// Desativa uma conta de utilizador.
+    ///
+    /// O CommandHandler deve verificar se
+    /// o utilizador autenticado tem permissão
+    /// para desativar a conta indicada.
+    /// </summary>
     [Authorize]
     [HttpPatch("{id:int}/deactivate")]
-    public async Task<IActionResult> Deactivate(int id)
+    public async Task<IActionResult> Deactivate(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.DeactivateUserAsync(id);
+        var command = new DeactivateUserCommand(id);
+
+        var result = await _deactivate.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
+            return this.ToHttpError(result);
 
         return NoContent();
     }
 
-    // PATCH api/users/{id}/activate
-    // Reativar utilizador → PATCH porque só IsActive muda
+    /// <summary>
+    /// Ativa uma conta de utilizador.
+    /// Acesso reservado aos administradores.
+    /// </summary>
     [Authorize(Roles = AppRoles.Admin)]
     [HttpPatch("{id:int}/activate")]
-    public async Task<IActionResult> Activate(int id)
+    public async Task<IActionResult> Activate(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.ActivateUserAsync(id);
+        var command = new ActivateUserCommand(id);
+
+        var result = await _activate.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return NotFound(result.Message);
+            return this.ToHttpError(result);
 
         return NoContent();
     }
-
-    // DELETE api/users/{id}
-    // Eliminação permanente → DELETE + id na rota
-    [Authorize]
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var result = await _usersService.DeleteUserAsync(id);
-        if (!result.IsSuccessful)
-            return NotFound(result.Message);
-
-        return NoContent(); // 204 — eliminado com sucesso
-    }    
 }
-
-public record UserResponse(
-    int UserId,
-    int UsersRoleId,
-    string FullName,
-    string UserName,
-    string Email,
-    string? Phone,
-    bool IsActive,
-    bool IsApproved,
-    string? ProfilePicture,
-    string? FacebookUrl,
-    string? InstagramUrl,
-    string? XUrl,
-    DateTime CreatedAt
-)
-{
-    public static UserResponse FromEntity(Users user) => new(
-        user.UserId,
-        user.UsersRoleId,
-        user.FullName,
-        user.UserName,
-        user.Contact.Email,
-        user.Contact.PhoneNumber,
-        user.IsActive,
-        user.IsApproved,
-        user.ProfilePicture,
-        user.FacebookUrl,
-        user.InstagramUrl,
-        user.XUrl,
-        user.CreatedAt
-    );
-}
-
-public record RegisterUserRequest(
-    string FullName,
-    string UserName,
-    string Email,
-    string Password
-);
-
-public record UpdateProfileRequest(
-    string UserName,
-    string? Email,
-    string? Phone,
-    string? ProfilePicture,
-    string? FacebookUrl,
-    string? InstagramUrl,
-    string? XUrl
-);
-
-public record ChangePasswordRequest(string OldPassword, string NewPassword);

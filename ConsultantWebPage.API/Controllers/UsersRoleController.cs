@@ -1,110 +1,181 @@
-using ConsultantWebPage.Contracts.Interfaces.Services;
-using ConsultantWebPage.Core.Common;
-using ConsultantWebPage.Core.Models;
-using Microsoft.AspNetCore.Mvc;
+using ConsultantWebPage.API.Contracts.Requests.UserRoles;
+using ConsultantWebPage.API.Extensions;
+using ConsultantWebPage.Application.Common.Interfaces;
+using ConsultantWebPage.Application.UseCases.UserRoles.Commands.CreateUsersRole;
+using ConsultantWebPage.Application.UseCases.UserRoles.DTOs;
+using ConsultantWebPage.Application.UseCases.UserRoles.Queries.GetAllUsersRoles;
+using ConsultantWebPage.Application.UseCases.UserRoles.Queries.GetUsersRoleById;
+using ConsultantWebPage.Application.UseCases.UserRoles.Queries.GetUsersRoleByName;
+using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ConsultantWebPage.API.Controllers;
 
+/// <summary>
+/// Criei este Controller para gerir os papéis
+/// de utilizador disponíveis na plataforma.
+///
+/// Utilizo Queries para consultar os roles
+/// e Commands para criar novos papéis.
+///
+/// Reservo todas as operações aos administradores,
+/// porque os roles determinam as permissões
+/// de acesso às funcionalidades da aplicação.
+///
+/// Delego as regras de negócio à Application
+/// e utilizo ResultExtensions para converter
+/// os erros em respostas HTTP.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = AppRoles.Admin)]
-public class UsersRoleController : ControllerBase
+public sealed class UsersRoleController : ControllerBase
 {
-    private readonly IUsersServices _usersService;
+    private readonly IQueryHandler<
+        GetAllUsersRolesQuery,
+        Result<IReadOnlyList<UserRoleResponseDto>>> _getAll;
 
-    public UsersRoleController(IUsersServices usersService)
+    private readonly IQueryHandler<
+        GetUsersRoleByIdQuery,
+        Result<UserRoleResponseDto>> _getById;
+
+    private readonly IQueryHandler<
+        GetUsersRoleByNameQuery,
+        Result<UserRoleResponseDto>> _getByName;
+
+    private readonly ICommandHandler<
+        CreateUsersRoleCommand,
+        Result<UserRoleResponseDto>> _create;
+
+    /// <summary>
+    /// Recebo os handlers através
+    /// do sistema de injeção de dependências.
+    /// </summary>
+    public UsersRoleController(
+        IQueryHandler<
+            GetAllUsersRolesQuery,
+            Result<IReadOnlyList<UserRoleResponseDto>>> getAll,
+
+        IQueryHandler<
+            GetUsersRoleByIdQuery,
+            Result<UserRoleResponseDto>> getById,
+
+        IQueryHandler<
+            GetUsersRoleByNameQuery,
+            Result<UserRoleResponseDto>> getByName,
+
+        ICommandHandler<
+            CreateUsersRoleCommand,
+            Result<UserRoleResponseDto>> create)
     {
-        _usersService = usersService;
+        _getAll = getAll
+            ?? throw new ArgumentNullException(nameof(getAll));
+
+        _getById = getById
+            ?? throw new ArgumentNullException(nameof(getById));
+
+        _getByName = getByName
+            ?? throw new ArgumentNullException(nameof(getByName));
+
+        _create = create
+            ?? throw new ArgumentNullException(nameof(create));
     }
-   
+
+    /// <summary>
+    /// Consulta todos os papéis de utilizador
+    /// disponíveis na plataforma.
+    ///
+    /// Apenas administradores podem executar
+    /// esta operação.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetAllUsersRolesAsync();
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetAllUsersRolesQuery();
 
-        return BadRequest(result.Message);
+        var result = await _getAll.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
-    
+
+    /// <summary>
+    /// Consulta um papel de utilizador
+    /// através do respetivo identificador.
+    /// </summary>
     [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
     {
-        var result = await _usersService.GetUsersRoleByIdAsync(id);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var query = new GetUsersRoleByIdQuery(id);
 
-        return NotFound(result.Message);
+        var result = await _getById.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
-    
+
+    /// <summary>
+    /// Pesquisa um papel de utilizador
+    /// através do respetivo nome.
+    /// </summary>
     [HttpGet("name/{name}")]
-    public async Task<IActionResult> GetByName(string name)
+    public async Task<IActionResult> GetByName(
+        [FromRoute] string name,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            return BadRequest("O nome não pode estar vazio.");
+        var query = new GetUsersRoleByNameQuery(name);
 
-        var result = await _usersService.GetUsersRoleByNameAsync(name);
-        if (result.IsSuccessful)
-            return Ok(result.Value);
+        var result = await _getByName.HandleAsync(
+            query,
+            cancellationToken);
 
-        return NotFound(result.Message);
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
     }
-    
+
+    /// <summary>
+    /// Cria um novo papel de utilizador.
+    ///
+    /// O CommandHandler deve verificar
+    /// se já existe um papel com o mesmo nome.
+    /// </summary>
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] UsersRoleRequest request)
+    public async Task<IActionResult> Create(
+        [FromBody] UsersRoleRequest request,
+        CancellationToken cancellationToken)
     {
-        UsersRole newRole;
-        try
-        {
-            newRole = new UsersRole(request.RoleName);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
+        var command = new CreateUsersRoleCommand(
+            request.RoleName);
 
-        var result = await _usersService.CreateUsersRoleAsync(newRole);
+        var result = await _create.HandleAsync(
+            command,
+            cancellationToken);
+
         if (!result.IsSuccessful)
-            return BadRequest(result.Message);
+            return this.ToHttpError(result);
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value!.UsersRoleId }, result.Value);
-    }
-    
-    [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UsersRoleRequest request)
-    {
-        var currentResult = await _usersService.GetUsersRoleByIdAsync(id);
-        if (!currentResult.IsSuccessful)
-            return NotFound("Role não encontrada.");
+        var response = result.Value!;
 
-        var role = currentResult.Value!;
-
-        try
-        {
-            role.UpdateName(request.RoleName);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-
-        var result = await _usersService.UpdateUsersRoleAsync(role);
-        if (!result.IsSuccessful)
-            return BadRequest(result.Message);
-
-        return Ok(role);
-    }
-    
-    [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var result = await _usersService.DeleteUsersRoleAsync(id);
-        if (!result.IsSuccessful)
-            return NotFound(result.Message);
-
-        return NoContent();
+        return CreatedAtAction(
+            nameof(GetById),
+            new
+            {
+                id = response.UsersRoleId
+            },
+            response);
     }
 }
-
-public record UsersRoleRequest(string RoleName);
