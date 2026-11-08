@@ -315,3 +315,120 @@ UPDATE Users
 SET PasswordHash = '$2a$12$HT1K0ZymaztAOvbvySKXbeQpVFaoZZ0RepWZ2QPCj4tbTqzG0CLi6'
 WHERE Email = 'admin@consultant.pt';
 GO
+
+-- ================================================
+-- CONSULTANTWEBPAGE
+-- Diagnóstico da base de dados
+-- Apenas consultas: não altera dados
+-- ================================================
+
+-- 1. Identificar a base de dados atual.
+SELECT
+    DB_NAME() AS DatabaseName,
+    @@SERVERNAME AS ServerName;
+
+-- 2. Consultar as migrations aplicadas.
+IF OBJECT_ID(N'dbo.__EFMigrationsHistory', N'U') IS NOT NULL
+BEGIN
+    SELECT
+        MigrationId,
+        ProductVersion
+    FROM dbo.__EFMigrationsHistory
+    ORDER BY MigrationId;
+END
+ELSE
+BEGIN
+    SELECT
+        'Não foi encontrada a tabela __EFMigrationsHistory.'
+        AS Message;
+END;
+
+-- 3. Consultar as tabelas existentes.
+SELECT
+    TABLE_SCHEMA,
+    TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE = 'BASE TABLE'
+ORDER BY TABLE_NAME;
+
+-- 4. Consultar colunas e respetivos tipos.
+SELECT
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE,
+    CHARACTER_MAXIMUM_LENGTH,
+    NUMERIC_PRECISION,
+    NUMERIC_SCALE,
+    IS_NULLABLE,
+    COLUMN_DEFAULT
+FROM INFORMATION_SCHEMA.COLUMNS
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+-- 5. Consultar as chaves estrangeiras.
+SELECT
+    fk.name AS ForeignKeyName,
+    OBJECT_NAME(fk.parent_object_id) AS SourceTable,
+    COL_NAME(
+        fkc.parent_object_id,
+        fkc.parent_column_id
+    ) AS SourceColumn,
+    OBJECT_NAME(fk.referenced_object_id)
+        AS ReferencedTable,
+    COL_NAME(
+        fkc.referenced_object_id,
+        fkc.referenced_column_id
+    ) AS ReferencedColumn,
+    fk.delete_referential_action_desc
+        AS DeleteBehavior
+FROM sys.foreign_keys fk
+INNER JOIN sys.foreign_key_columns fkc
+    ON fk.object_id = fkc.constraint_object_id
+ORDER BY SourceTable, ForeignKeyName;
+
+SELECT
+    @@SERVERNAME AS Servidor,
+    DB_NAME() AS BaseDeDadosAtual;
+
+SELECT
+    OBJECT_ID(N'dbo.__EFMigrationsHistory', N'U')
+        AS MigrationHistoryTableId;
+
+
+USE ConsultantWebPage;
+GO
+
+SELECT 'Users' AS Tabela, COUNT(*) AS Registos
+FROM dbo.Users
+
+UNION ALL
+
+SELECT 'RealEstate', COUNT(*)
+FROM dbo.RealEstate
+
+UNION ALL
+
+SELECT 'Cities', COUNT(*)
+FROM dbo.Cities
+
+UNION ALL
+
+SELECT 'Leads', COUNT(*)
+FROM dbo.Leads
+
+UNION ALL
+
+SELECT 'Category', COUNT(*)
+FROM dbo.Category
+
+UNION ALL
+
+SELECT 'Testimonials', COUNT(*)
+FROM dbo.Testimonials;
+
+USE master;
+GO
+
+BACKUP DATABASE [ConsultantWebPage]
+TO DISK = N'C:\SQLBackups\ConsultantWebPage_PreMigration.bak'
+WITH INIT, CHECKSUM, STATS = 10;
+GO

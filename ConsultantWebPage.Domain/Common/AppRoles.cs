@@ -20,17 +20,17 @@ public static class AppRoles
      /// <summary>
     /// Perfil responsável pela administração da plataforma.
     /// </summary>
-    public const string Admin = "Administrador";
+    public const string Admin = "ADMINISTRADOR";
 
     /// <summary>
     /// Perfil atribuído aos consultores imobiliários.
     /// </summary>
-    public const string Consultant = "Consultor";
+    public const string Consultant = "CONSULTOR";
 
     /// <summary>
     /// Perfil atribuído aos clientes da plataforma.
     /// </summary>
-    public const string Client = "Cliente";
+    public const string Client = "CLIENTE";
 
     public const string AdminOrConsultant = Admin + "," + Consultant;
 

@@ -9,6 +9,7 @@ using ConsultantWebPage.Infrastructure.Persistence.Seeding;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -140,6 +141,18 @@ builder.Services.AddSwaggerGen(options =>
 // ======================================================
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<
+            ConsultantWebPage.Infrastructure.Repositories.ApplicationDbContext>();
+
+    Console.WriteLine(
+        $"[DEBUG] Base de dados utilizada: {db.Database.GetDbConnection().Database}");
+}
 
 if (app.Environment.IsDevelopment() &&
     app.Configuration.GetValue<bool>("DatabaseSeeding:Enabled"))

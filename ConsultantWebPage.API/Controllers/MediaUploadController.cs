@@ -58,7 +58,7 @@ public sealed class MediaUploadController : ControllerBase
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxImageSizeBytes)]
     public async Task<IActionResult> UploadImage(
-        [FromForm] IFormFile? file,
+        IFormFile? file,
         CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
@@ -105,7 +105,7 @@ public sealed class MediaUploadController : ControllerBase
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxVideoSizeBytes)]
     public async Task<IActionResult> UploadVideo(
-        [FromForm] IFormFile? file,
+        IFormFile? file,
         CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
