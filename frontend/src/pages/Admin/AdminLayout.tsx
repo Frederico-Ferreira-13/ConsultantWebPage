@@ -241,6 +241,37 @@ const NAV_GROUPS: AdminNavGroup[] = [
       },
     ],
   },
+  {
+  label: "Conta",
+    items: [
+      {
+        to: "/admin/definicoes",
+        label: "Definições",
+        icon: (
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.5"
+              d="M12 15.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.5"
+              d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06-1.91 1.91-.06-.06A1.65 1.65 0 0016 18.4a1.65 1.65 0 00-1 1.52V20h-2.7v-.08A1.65 1.65 0 0011.3 18.4a1.65 1.65 0 00-1.82.33l-.06.06-1.91-1.91.06-.06A1.65 1.65 0 007.9 15a1.65 1.65 0 00-1.52-1H6.3v-2.7h.08A1.65 1.65 0 007.9 10.3a1.65 1.65 0 00-.33-1.82l-.06-.06 1.91-1.91.06.06A1.65 1.65 0 0011.3 6.9a1.65 1.65 0 001-1.52V5.3H15v.08a1.65 1.65 0 001 1.52 1.65 1.65 0 001.82-.33l.06-.06 1.91 1.91-.06.06A1.65 1.65 0 0019.4 10.3a1.65 1.65 0 001.52 1h.08V14h-.08A1.65 1.65 0 0019.4 15z"
+            />
+          </svg>
+        ),
+      },
+    ],
+  },
 ];
 
 /**
@@ -278,10 +309,10 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-950">
+    <div className="flex min-h-screen bg-primary">
 
       <aside
-        className={`flex shrink-0 flex-col border-r border-white/8 bg-slate-950 transition-all duration-300 ${
+        className={`flex shrink-0 flex-col border-r border-white/8 bg-primary transition-all duration-300 ${
           collapsed ? "w-16" : "w-60"
         }`}
         aria-label="Navegação administrativa"
@@ -298,20 +329,22 @@ export default function AdminLayout() {
             className="group flex shrink-0 items-center gap-3"
             title="Página inicial"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500 shadow-lg shadow-orange-500/20 transition-transform group-hover:rotate-6">
-              <span className="text-sm font-black text-white">
-                F
-              </span>
-            </div>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-105">
+                <img
+                  src="/images/pedro-fernandes-logo.png"
+                  alt="Pedro Fernandes Real Estate"
+                  className="h-full w-full object-contain"
+                />
+              </div>
 
             {!collapsed && (
               <div className="flex flex-col overflow-hidden">
                 <span className="whitespace-nowrap text-sm font-semibold leading-none text-white">
-                  Admin
+                  Pedro Fernandes
                 </span>
 
-                <span className="mt-1 whitespace-nowrap text-[10px] leading-none tracking-widest text-orange-500 uppercase">
-                  Painel
+                <span className="mt-1 whitespace-nowrap text-[10px] leading-none tracking-widest text-accent uppercase">
+                  Administração
                 </span>
               </div>
             )}
@@ -409,8 +442,8 @@ export default function AdminLayout() {
                       className={({ isActive }) =>
                         `group flex items-center gap-3 rounded-xl px-2 py-2 text-sm transition-all ${
                           isActive
-                            ? "bg-orange-500/10 text-orange-400"
-                            : "text-slate-400 hover:bg-white/5 hover:text-white"
+                            ? "bg-accent/15 text-accent"
+                            : "text-slate-300 hover:bg-white/5 hover:text-white"
                         }`
                       }
                     >
@@ -419,10 +452,10 @@ export default function AdminLayout() {
                           {/* ÍCONE */}
                           <span
                             className={`shrink-0 transition-colors ${
-                              isActive
-                                ? "text-orange-400"
-                                : "text-slate-500 group-hover:text-white"
-                            }`}
+                            isActive
+                              ? "text-accent"
+                              : "text-slate-400 group-hover:text-white"
+                          }`}
                           >
                             {item.icon}
                           </span>
@@ -540,7 +573,7 @@ export default function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* TOPBAR */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/8 bg-slate-950 px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/8 bg-primary px-6">
 
           {/* BOAS-VINDAS */}
           <div className="flex items-center gap-3">

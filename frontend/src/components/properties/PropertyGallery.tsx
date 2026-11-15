@@ -14,7 +14,10 @@ interface PropertyGalleryProps {
 export default function PropertyGallery({
   property,
 }: PropertyGalleryProps) {
-  // Seleciono apenas os media do tipo imagem.
+  /**
+   * Seleciona apenas os media do tipo imagem.
+   * A fotografia principal aparece em primeiro.
+   */
   const images = useMemo<PropertyMedia[]>(() => {
     return (property.media ?? [])
       .filter(
@@ -22,52 +25,80 @@ export default function PropertyGallery({
           item.mediaType.toLowerCase() === "image" &&
           Boolean(item.mediaUrl?.trim())
       )
-      .sort((a, b) => Number(b.isMain) - Number(a.isMain));
+      .sort(
+        (a, b) =>
+          Number(b.isMain) - Number(a.isMain)
+      );
   }, [property.media]);
 
+  // Índice da fotografia selecionada.
   const [selectedIndex, setSelectedIndex] =
     useState<number>(0);
 
+  // Controla o visualizador ampliado.
   const [isFullscreen, setIsFullscreen] =
     useState<boolean>(false);
 
-  // Sempre que o imóvel muda, volto à primeira imagem.
+  /**
+   * Sempre que o imóvel muda,
+   * regressa à primeira fotografia.
+   */
   useEffect(() => {
     setSelectedIndex(0);
     setIsFullscreen(false);
   }, [property.realEstateId]);
 
-  // Impede que o índice fique fora da coleção.
+  // Impede índices fora da coleção.
   const currentIndex = Math.min(
     selectedIndex,
     Math.max(images.length - 1, 0)
   );
 
-  // Imagem atualmente selecionada.
+  // Fotografia selecionada.
   const selectedImage = images[currentIndex];
 
+  /**
+   * Avança para a fotografia seguinte.
+   * Regressa à primeira no final.
+   */
   const nextImage = (): void => {
     if (images.length === 0) return;
 
     setSelectedIndex(
-      (current) => (current + 1) % images.length
+      (current) =>
+        (current + 1) % images.length
     );
   };
 
+  /**
+   * Regressa à fotografia anterior.
+   */
   const previousImage = (): void => {
     if (images.length === 0) return;
 
     setSelectedIndex(
       (current) =>
-        (current - 1 + images.length) % images.length
+        (current - 1 + images.length) %
+        images.length
     );
   };
 
-  // Permite navegar pelas imagens no visualizador.
+  /**
+   * Permite navegar com o teclado
+   * enquanto o visualizador está aberto.
+   *
+   * Escape: fechar
+   * ArrowRight: fotografia seguinte
+   * ArrowLeft: fotografia anterior
+   *
+   * Bloqueia o scroll da página.
+   */
   useEffect(() => {
     if (!isFullscreen) return;
 
-    const handleKeyDown = (event: KeyboardEvent) => {
+    const handleKeyDown = (
+      event: KeyboardEvent
+    ): void => {
       if (event.key === "Escape") {
         setIsFullscreen(false);
       }
@@ -81,10 +112,15 @@ export default function PropertyGallery({
       }
     };
 
-    const previousOverflow = document.body.style.overflow;
+    const previousOverflow =
+      document.body.style.overflow;
+
     document.body.style.overflow = "hidden";
 
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
 
     return () => {
       document.removeEventListener(
@@ -92,15 +128,21 @@ export default function PropertyGallery({
         handleKeyDown
       );
 
-      document.body.style.overflow = previousOverflow;
+      document.body.style.overflow =
+        previousOverflow;
     };
   }, [isFullscreen, images.length]);
 
-  // Estado sem fotografias.
+  // ==========================================
+  // ESTADO SEM FOTOGRAFIAS
+  // ==========================================
+
   if (images.length === 0) {
     return (
-      <div className="flex aspect-video items-center justify-center rounded-2xl bg-slate-900 text-slate-400">
-        <p>Este imóvel ainda não tem fotografias.</p>
+      <div className="flex aspect-video items-center justify-center rounded-2xl border border-primary/10 bg-surface/50 px-6 text-center text-primary/60">
+        <p className="text-sm">
+          Este imóvel ainda não tem fotografias.
+        </p>
       </div>
     );
   }
@@ -110,13 +152,18 @@ export default function PropertyGallery({
       className="w-full space-y-4"
       aria-label={`Fotografias do imóvel ${property.title}`}
     >
-      {/* Imagem principal */}
-      <div className="relative aspect-video overflow-hidden rounded-2xl bg-slate-900">
+      {/* =====================================
+          IMAGEM PRINCIPAL
+         ===================================== */}
+
+      <div className="relative aspect-video overflow-hidden rounded-2xl border border-primary/10 bg-primary shadow-sm">
+
+        {/* FOTOGRAFIA SELECIONADA */}
         <button
           type="button"
           onClick={() => setIsFullscreen(true)}
           aria-label={`Ampliar fotografia ${currentIndex + 1}`}
-          className="h-full w-full"
+          className="h-full w-full cursor-zoom-in"
         >
           <img
             src={selectedImage.mediaUrl}
@@ -127,36 +174,44 @@ export default function PropertyGallery({
           />
         </button>
 
-        {/* Navegação */}
+        {/* =====================================
+            NAVEGAÇÃO
+           ===================================== */}
+
         {images.length > 1 && (
           <>
+            {/* FOTOGRAFIA ANTERIOR */}
             <button
               type="button"
               onClick={previousImage}
               aria-label="Fotografia anterior"
-              className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-2xl text-white hover:bg-orange-500"
+              className="absolute top-1/2 left-4 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-primary/80 text-2xl text-white shadow-lg backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               ‹
             </button>
 
+            {/* FOTOGRAFIA SEGUINTE */}
             <button
               type="button"
               onClick={nextImage}
               aria-label="Fotografia seguinte"
-              className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-2xl text-white hover:bg-orange-500"
+              className="absolute top-1/2 right-4 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-primary/80 text-2xl text-white shadow-lg backdrop-blur-sm transition-all duration-300 hover:scale-110 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               ›
             </button>
           </>
         )}
 
-        {/* Contador */}
-        <span className="absolute bottom-4 right-4 rounded-lg bg-black/70 px-3 py-1.5 text-xs text-white">
+        {/* CONTADOR */}
+        <span className="absolute right-4 bottom-4 rounded-lg border border-white/10 bg-primary/85 px-3 py-1.5 text-xs font-medium text-white shadow-md backdrop-blur-sm">
           {currentIndex + 1} / {images.length}
         </span>
       </div>
 
-      {/* Miniaturas */}
+      {/* =====================================
+          MINIATURAS
+         ===================================== */}
+
       <div
         className="flex gap-3 overflow-x-auto pb-2"
         aria-label="Selecionar fotografia"
@@ -165,13 +220,15 @@ export default function PropertyGallery({
           <button
             key={image.mediaId}
             type="button"
-            onClick={() => setSelectedIndex(index)}
+            onClick={() =>
+              setSelectedIndex(index)
+            }
             aria-label={`Selecionar fotografia ${index + 1}`}
             aria-pressed={currentIndex === index}
-            className={`h-20 w-28 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+            className={`h-20 w-28 shrink-0 overflow-hidden rounded-lg border-2 bg-surface transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               currentIndex === index
-                ? "border-orange-500 opacity-100"
-                : "border-transparent opacity-60 hover:opacity-100"
+                ? "border-accent opacity-100 shadow-md shadow-accent/15"
+                : "border-primary/10 opacity-60 hover:border-accent/50 hover:opacity-100"
             }`}
           >
             <img
@@ -184,23 +241,30 @@ export default function PropertyGallery({
         ))}
       </div>
 
-      {/* Visualizador ampliado */}
+      {/* =====================================
+          VISUALIZADOR AMPLIADO
+         ===================================== */}
+
       {isFullscreen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`Fotografia ampliada de ${property.title}`}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 p-4"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-primary/98 p-4"
         >
+          {/* FECHAR VISUALIZADOR */}
           <button
             type="button"
-            onClick={() => setIsFullscreen(false)}
+            onClick={() =>
+              setIsFullscreen(false)
+            }
             aria-label="Fechar fotografia ampliada"
-            className="absolute right-5 top-5 z-10 rounded-full bg-white/15 px-4 py-2 text-white hover:bg-orange-500"
+            className="absolute top-5 right-5 z-10 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition-all duration-300 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Fechar ×
           </button>
 
+          {/* FOTOGRAFIA AMPLIADA */}
           <div className="relative flex w-full max-w-6xl flex-1 items-center justify-center overflow-hidden">
             <img
               src={selectedImage.mediaUrl}
@@ -210,13 +274,14 @@ export default function PropertyGallery({
               className="max-h-[80vh] max-w-full object-contain"
             />
 
+            {/* NAVEGAÇÃO EM ECRÃ INTEIRO */}
             {images.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={previousImage}
                   aria-label="Fotografia anterior"
-                  className="absolute left-2 rounded-full bg-black/70 px-4 py-2 text-3xl text-white hover:bg-orange-500"
+                  className="absolute left-2 rounded-full border border-white/20 bg-primary/80 px-4 py-2 text-3xl text-white shadow-lg transition-all duration-300 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   ‹
                 </button>
@@ -225,7 +290,7 @@ export default function PropertyGallery({
                   type="button"
                   onClick={nextImage}
                   aria-label="Fotografia seguinte"
-                  className="absolute right-2 rounded-full bg-black/70 px-4 py-2 text-3xl text-white hover:bg-orange-500"
+                  className="absolute right-2 rounded-full border border-white/20 bg-primary/80 px-4 py-2 text-3xl text-white shadow-lg transition-all duration-300 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   ›
                 </button>
@@ -233,8 +298,12 @@ export default function PropertyGallery({
             )}
           </div>
 
-          <p className="py-3 text-sm text-slate-300">
-            {currentIndex + 1} de {images.length} fotografias
+          {/* CONTADOR DO VISUALIZADOR */}
+          <p className="py-3 text-sm text-surface">
+            <span className="font-semibold text-accent">
+              {currentIndex + 1}
+            </span>{" "}
+            de {images.length} fotografias
           </p>
         </div>
       )}

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import type {
@@ -9,6 +8,10 @@ import type {
 
 import { useAuth } from "../../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../../config/api";
+
+// ==========================================
+// INTERFACES
+// ==========================================
 
 interface SectionProps {
   title: string;
@@ -47,8 +50,8 @@ interface AboutMeForm {
 /**
  * Estrutura esperada na resposta GET /AboutMe.
  *
- * Os nomes devem ser confirmados no DTO
- * devolvido pelo Backend.
+ * Mantém os nomes de propriedades usados
+ * na implementação atual do Frontend.
  */
 interface AboutMeResponse {
   bio?: string | null;
@@ -59,6 +62,10 @@ interface AboutMeResponse {
   socialUrl_X?: string | null;
   socialUrl_Facebook?: string | null;
 }
+
+// ==========================================
+// CONSTANTES
+// ==========================================
 
 const EMPTY_FORM: AboutMeForm = {
   bio: "",
@@ -75,9 +82,13 @@ const EMPTY_FEEDBACK: FeedbackState = {
   type: "",
 };
 
+// ==========================================
+// COMPONENTE SECTION
+// ==========================================
+
 /**
- * Apresenta uma secção do formulário
- * com título, descrição e conteúdo.
+ * Apresenta uma secção do formulário,
+ * utilizando a identidade visual oficial.
  */
 function Section({
   title,
@@ -85,19 +96,22 @@ function Section({
   children,
 }: SectionProps) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
-      <div className="border-b border-white/5 px-6 py-4">
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
+
+      {/* CABEÇALHO DA SECÇÃO */}
+      <div className="border-b border-white/10 px-6 py-4">
         <h2 className="text-sm font-semibold text-white">
           {title}
         </h2>
 
         {description && (
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-surface/60">
             {description}
           </p>
         )}
       </div>
 
+      {/* CONTEÚDO */}
       <div className="p-6">
         {children}
       </div>
@@ -105,9 +119,13 @@ function Section({
   );
 }
 
+// ==========================================
+// COMPONENTE FIELD
+// ==========================================
+
 /**
  * Campo reutilizável para os dados
- * do perfil do consultor.
+ * do perfil profissional.
  */
 function Field({
   id,
@@ -123,7 +141,7 @@ function Field({
     <div>
       <label
         htmlFor={id}
-        className="mb-1.5 block text-xs font-medium text-slate-400"
+        className="mb-1.5 block text-xs font-medium text-surface/80"
       >
         {label}
       </label>
@@ -135,11 +153,11 @@ function Field({
         onChange={onChange}
         placeholder={placeholder}
         min={min}
-        className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+        className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-surface/35 transition-colors duration-300 focus:border-accent focus:bg-white/10 focus:outline-none focus:ring-1 focus:ring-accent/20"
       />
 
       {hint && (
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-xs text-surface/50">
           {hint}
         </p>
       )}
@@ -147,9 +165,13 @@ function Field({
   );
 }
 
+// ==========================================
+// COMPONENTE FEEDBACK
+// ==========================================
+
 /**
  * Apresenta mensagens de sucesso
- * ou de erro ao utilizador.
+ * ou erro ao guardar o perfil.
  */
 function Feedback({
   message,
@@ -162,10 +184,10 @@ function Feedback({
   return (
     <p
       role={type === "error" ? "alert" : "status"}
-      className={`mt-2 text-xs ${
+      className={`rounded-xl border px-4 py-3 text-sm ${
         type === "error"
-          ? "text-red-400"
-          : "text-emerald-400"
+          ? "border-red-500/20 bg-red-500/10 text-red-300"
+          : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
       }`}
     >
       {type === "success" ? "✓ " : "✕ "}
@@ -174,108 +196,153 @@ function Feedback({
   );
 }
 
+// ==========================================
+// ADMIN ABOUT ME
+// ==========================================
+
 export default function AdminAboutMe() {
   const { user, token } = useAuth();
 
   const userId = user?.userId;
 
+  // Dados do formulário.
   const [formData, setFormData] =
-    useState<AboutMeForm>({ ...EMPTY_FORM });
+    useState<AboutMeForm>({
+      ...EMPTY_FORM,
+    });
 
+  // Indica se o perfil ainda não existe.
   const [isNew, setIsNew] =
     useState<boolean>(true);
 
+  // Estado de carregamento.
   const [loading, setLoading] =
     useState<boolean>(true);
 
+  // Estado de gravação.
   const [saving, setSaving] =
     useState<boolean>(false);
 
+  // Mensagens ao utilizador.
   const [feedback, setFeedback] =
-    useState<FeedbackState>(EMPTY_FEEDBACK);
+    useState<FeedbackState>(
+      EMPTY_FEEDBACK
+    );
 
+  // ========================================
+  // CONSULTAR PERFIL
+  // ========================================
+
+  /**
+   * Consulta o perfil profissional
+   * do utilizador autenticado.
+   *
+   * Caso não exista perfil (404),
+   * prepara o formulário para criação.
+   */
   useEffect(() => {
     if (userId == null || !token) {
+      setLoading(false);
       return;
     }
 
-    const controller = new AbortController();
+    const controller =
+      new AbortController();
 
-    const fetchProfile = async (): Promise<void> => {
-      setLoading(true);
+    const fetchProfile =
+      async (): Promise<void> => {
+        setLoading(true);
 
-      try {
-        const response = await fetch(
-          `${API_BASE}/AboutMe?userId=${userId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            signal: controller.signal,
-          }
-        );
-
-        // Não existe perfil: criar um novo.
-        if (response.status === 404) {
-          if (!controller.signal.aborted) {
-            setFormData({ ...EMPTY_FORM });
-            setIsNew(true);
-            setFeedback(EMPTY_FEEDBACK);
-          }
-
-          return;
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            "Não foi possível carregar o perfil."
+        try {
+          const response = await fetch(
+            `${API_BASE}/AboutMe?userId=${userId}`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              signal: controller.signal,
+            }
           );
+
+          // Perfil inexistente.
+          if (response.status === 404) {
+            if (!controller.signal.aborted) {
+              setFormData({
+                ...EMPTY_FORM,
+              });
+
+              setIsNew(true);
+              setFeedback(
+                EMPTY_FEEDBACK
+              );
+            }
+
+            return;
+          }
+
+          if (!response.ok) {
+            throw new Error(
+              "Não foi possível carregar o perfil."
+            );
+          }
+
+          const data: AboutMeResponse =
+            await response.json();
+
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          // Converte os dados da API
+          // para os campos do formulário.
+          setFormData({
+            bio: data.bio ?? "",
+
+            profileImageUrl:
+              data.profileImageUrl ?? "",
+
+            yearsOfExperience:
+              data.yearsOfExperience?.toString() ??
+              "",
+
+            linkedIn:
+              data.socialUrl_Linkedin ?? "",
+
+            instagram:
+              data.socialUrl_Instagram ?? "",
+
+            x: data.socialUrl_X ?? "",
+
+            facebook:
+              data.socialUrl_Facebook ?? "",
+          });
+
+          setIsNew(false);
+
+          setFeedback(
+            EMPTY_FEEDBACK
+          );
+        } catch (error: unknown) {
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          console.error(
+            "Erro ao carregar o perfil:",
+            error
+          );
+
+          setFeedback({
+            message:
+              "Não foi possível carregar o perfil.",
+            type: "error",
+          });
+        } finally {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
         }
-
-        const data: AboutMeResponse =
-          await response.json();
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        // Converte os dados da API
-        // para os campos do formulário.
-        setFormData({
-          bio: data.bio ?? "",
-          profileImageUrl:
-            data.profileImageUrl ?? "",
-          yearsOfExperience:
-            data.yearsOfExperience?.toString() ?? "",
-          linkedIn: data.socialUrl_Linkedin ?? "",
-          instagram: data.socialUrl_Instagram ?? "",
-          x: data.socialUrl_X ?? "",
-          facebook: data.socialUrl_Facebook ?? "",
-        });
-
-        setIsNew(false);
-        setFeedback(EMPTY_FEEDBACK);
-      } catch (error: unknown) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        console.error(
-          "Erro ao carregar o perfil:",
-          error
-        );
-
-        setFeedback({
-          message:
-            "Não foi possível carregar o perfil.",
-          type: "error",
-        });
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
+      };
 
     void fetchProfile();
 
@@ -283,6 +350,10 @@ export default function AdminAboutMe() {
       controller.abort();
     };
   }, [userId, token]);
+
+  // ========================================
+  // ATUALIZAR CAMPOS
+  // ========================================
 
   /**
    * Atualiza um campo do formulário,
@@ -298,6 +369,16 @@ export default function AdminAboutMe() {
     }));
   };
 
+  // ========================================
+  // GUARDAR PERFIL
+  // ========================================
+
+  /**
+   * Cria ou atualiza o perfil profissional.
+   *
+   * POST: perfil novo
+   * PUT: perfil existente
+   */
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>
   ): Promise<void> => {
@@ -335,33 +416,61 @@ export default function AdminAboutMe() {
     }
 
     setSaving(true);
-    setFeedback(EMPTY_FEEDBACK);
+
+    setFeedback(
+      EMPTY_FEEDBACK
+    );
 
     try {
+      // Escolhe o endpoint correto.
       const url = isNew
         ? `${API_BASE}/AboutMe`
         : `${API_BASE}/AboutMe/${userId}`;
 
-      const method = isNew ? "POST" : "PUT";
+      const method = isNew
+        ? "POST"
+        : "PUT";
 
-      const response = await fetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          userId,
-          bio: formData.bio.trim(),
-          profileImageUrl:
-            formData.profileImageUrl.trim() || null,
-          yearsOfExperience,
-          linkedIn: formData.linkedIn.trim() || null,
-          instagram: formData.instagram.trim() || null,
-          x: formData.x.trim() || null,
-          facebook: formData.facebook.trim() || null,
-        }),
-      });
+      const response = await fetch(
+        url,
+        {
+          method,
+
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+
+          body: JSON.stringify({
+            userId,
+
+            bio:
+              formData.bio.trim(),
+
+            profileImageUrl:
+              formData.profileImageUrl.trim() ||
+              null,
+
+            yearsOfExperience,
+
+            linkedIn:
+              formData.linkedIn.trim() ||
+              null,
+
+            instagram:
+              formData.instagram.trim() ||
+              null,
+
+            x:
+              formData.x.trim() ||
+              null,
+
+            facebook:
+              formData.facebook.trim() ||
+              null,
+          }),
+        }
+      );
 
       if (!response.ok) {
         const errorMessage =
@@ -373,6 +482,8 @@ export default function AdminAboutMe() {
         );
       }
 
+      // A partir deste momento,
+      // o perfil já existe.
       setIsNew(false);
 
       setFeedback({
@@ -393,17 +504,25 @@ export default function AdminAboutMe() {
     }
   };
 
+  // ========================================
+  // SESSÃO NÃO DISPONÍVEL
+  // ========================================
+
   if (userId == null || !token) {
     return (
       <div
         role="alert"
-        className="max-w-2xl rounded-2xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="max-w-2xl rounded-2xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         Não foi possível identificar a sessão
         do utilizador.
       </div>
     );
   }
+
+  // ========================================
+  // CARREGAMENTO
+  // ========================================
 
   if (loading) {
     return (
@@ -415,27 +534,38 @@ export default function AdminAboutMe() {
         {[1, 2, 3].map((item) => (
           <div
             key={item}
-            className="h-32 animate-pulse rounded-2xl bg-white/5"
+            className="h-32 animate-pulse rounded-2xl border border-white/10 bg-primary/80"
           />
         ))}
       </div>
     );
   }
 
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
+
   return (
     <div className="max-w-2xl space-y-6">
 
-      {/* CABEÇALHO */}
+      {/* =====================================
+          CABEÇALHO
+         ===================================== */}
+
       <div>
         <h1 className="text-2xl font-bold text-white">
           Sobre Mim
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-surface/65">
           Este conteúdo aparece na página
           pública "Sobre Mim" do site.
         </p>
       </div>
+
+      {/* =====================================
+          FORMULÁRIO
+         ===================================== */}
 
       <form
         onSubmit={(event) =>
@@ -443,18 +573,23 @@ export default function AdminAboutMe() {
         }
         className="space-y-6"
       >
+        {/* =================================
+            BIOGRAFIA
+           ================================= */}
+
         <Section
           title="Biografia"
           description="Apresentação que os visitantes veem na página pública."
         >
           <div className="space-y-4">
 
+            {/* BIO */}
             <div>
               <label
                 htmlFor="about-me-bio"
-                className="mb-1.5 block text-xs font-medium text-slate-400"
+                className="mb-1.5 block text-xs font-medium text-surface/80"
               >
-                Bio
+                Biografia
               </label>
 
               <textarea
@@ -468,10 +603,11 @@ export default function AdminAboutMe() {
                 }
                 placeholder="Fale sobre o seu percurso, experiência e abordagem ao mercado imobiliário..."
                 rows={6}
-                className="w-full resize-none rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                className="w-full resize-none rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-surface/35 transition-colors duration-300 focus:border-accent focus:bg-white/10 focus:outline-none focus:ring-1 focus:ring-accent/20"
               />
             </div>
 
+            {/* ANOS DE EXPERIÊNCIA */}
             <Field
               id="about-me-experience"
               label="Anos de experiência"
@@ -487,6 +623,7 @@ export default function AdminAboutMe() {
               placeholder="10"
             />
 
+            {/* FOTO DE PERFIL */}
             <Field
               id="about-me-image"
               label="URL da foto de perfil"
@@ -501,8 +638,26 @@ export default function AdminAboutMe() {
               placeholder="https://..."
             />
 
+            {/* PRÉ-VISUALIZAÇÃO DA FOTO */}
+            {formData.profileImageUrl.trim() && (
+              <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="mb-3 text-xs font-medium text-surface/70">
+                  Pré-visualização da fotografia
+                </p>
+
+                <img
+                  src={formData.profileImageUrl}
+                  alt="Fotografia de perfil do consultor"
+                  className="h-28 w-28 rounded-xl border border-accent/30 object-cover"
+                />
+              </div>
+            )}
           </div>
         </Section>
+
+        {/* =================================
+            REDES SOCIAIS
+           ================================= */}
 
         <Section
           title="Redes sociais"
@@ -510,6 +665,7 @@ export default function AdminAboutMe() {
         >
           <div className="space-y-4">
 
+            {/* LINKEDIN */}
             <Field
               id="about-me-linkedin"
               label="LinkedIn"
@@ -524,6 +680,7 @@ export default function AdminAboutMe() {
               placeholder="https://linkedin.com/in/..."
             />
 
+            {/* INSTAGRAM */}
             <Field
               id="about-me-instagram"
               label="Instagram"
@@ -538,6 +695,7 @@ export default function AdminAboutMe() {
               placeholder="https://instagram.com/..."
             />
 
+            {/* X */}
             <Field
               id="about-me-x"
               label="X (Twitter)"
@@ -552,6 +710,7 @@ export default function AdminAboutMe() {
               placeholder="https://x.com/..."
             />
 
+            {/* FACEBOOK */}
             <Field
               id="about-me-facebook"
               label="Facebook"
@@ -565,23 +724,41 @@ export default function AdminAboutMe() {
               }
               placeholder="https://facebook.com/..."
             />
-
           </div>
         </Section>
 
+        {/* =================================
+            FEEDBACK
+           ================================= */}
+
         <Feedback {...feedback} />
 
-        <button
-          type="submit"
-          disabled={saving || Boolean(feedback.message && feedback.type === "error" && feedback.message.includes("carregar o perfil"))}
-          className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {saving
-            ? "A guardar..."
-            : isNew
-              ? "Criar perfil"
-              : "Guardar alterações"}
-        </button>
+        {/* =================================
+            GUARDAR
+           ================================= */}
+
+        <div className="flex items-center justify-end">
+          <button
+            type="submit"
+            disabled={
+              saving ||
+              Boolean(
+                feedback.message &&
+                feedback.type === "error" &&
+                feedback.message.includes(
+                  "carregar o perfil"
+                )
+              )
+            }
+            className="rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-white shadow-md shadow-accent/10 transition-all duration-300 hover:bg-white hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving
+              ? "A guardar..."
+              : isNew
+                ? "Criar perfil"
+                : "Guardar alterações"}
+          </button>
+        </div>
       </form>
     </div>
   );

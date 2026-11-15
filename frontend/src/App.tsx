@@ -35,8 +35,11 @@ import AdminPosts from "./pages/Admin/Content/AdminPosts";
 import AdminAboutMe from "./pages/Admin/Content/AdminAboutMe";
 import AdminTestimonials from "./pages/Admin/Content/AdminTestimonials";
 import AdminDisc from "./pages/Admin/Content/AdminDisc";
+import Leads from "./pages/Admin/CRM/Leads";
+import AdminEvaluations from "./pages/Admin/CRM/AdminEvaluation";
+import Clients from "./pages/Admin/Users/Clients";
 
-
+import AdminSettings from "./pages/Admin/AdminSettings";
 
 function LayoutComNavbar() {
   return (
@@ -151,7 +154,6 @@ export default function App() {
               path="/admin"
               element={<AdminLayout />}
             >
-
               <Route
                 index
                 element={<Overview />}
@@ -182,17 +184,28 @@ export default function App() {
                 element={<AdminDisc />}
               />
 
-              {/* Futuras páginas administrativas:
+              <Route
+                path="leads"
+                element={<Leads />}
+              />
 
-                  /admin/leads
-                  /admin/avaliacoes
-                  /admin/clientes
+              <Route
+                path="avaliacoes"
+                element={<AdminEvaluations />}
+              />
 
-              */}
+              <Route
+                path="clientes"
+                element={<Clients />}
+              />
 
+              {/* DEFINIÇÕES DO ADMINISTRADOR */}
+              <Route
+                path="definicoes"
+                element={<AdminSettings />}
+              />
             </Route>
           </Route>
-
           {/* =================================
               ROTA NÃO ENCONTRADA
              ================================= */}

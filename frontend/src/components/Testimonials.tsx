@@ -59,9 +59,8 @@ const STAR_PATH =
 // ==========================================
 
 /**
- * Apresenta uma classificação entre 1 e 5.
- *
- * Utilizado nos cartões dos testemunhos.
+ * Apresenta a classificação do testemunho
+ * utilizando a cor accent da marca.
  */
 function Stars({
   value,
@@ -78,8 +77,8 @@ function Stars({
           key={star}
           className={`${size} ${
             star <= value
-              ? "fill-orange-500 text-orange-500"
-              : "fill-none text-slate-700"
+              ? "fill-accent text-accent"
+              : "fill-none text-primary/25"
           }`}
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -102,14 +101,17 @@ function Stars({
 // ==========================================
 
 /**
- * Permite ao visitante selecionar uma
- * classificação entre 1 e 5 estrelas.
+ * Permite ao visitante selecionar
+ * uma classificação entre 1 e 5 estrelas.
+ *
+ * Mantém os efeitos hover e focus.
  */
 function StarInput({
   value,
   onChange,
 }: StarInputProps) {
-  const [hover, setHover] = useState<number>(0);
+  const [hover, setHover] =
+    useState<number>(0);
 
   const displayedRating = hover || value;
 
@@ -132,13 +134,13 @@ function StarInput({
             star === 1 ? "estrela" : "estrelas"
           }`}
           aria-pressed={value === star}
-          className="rounded-md p-1 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-orange-500"
+          className="rounded-md p-1 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-accent"
         >
           <svg
             className={`h-6 w-6 ${
               star <= displayedRating
-                ? "fill-orange-500 text-orange-500"
-                : "fill-none text-slate-600"
+                ? "fill-accent text-accent"
+                : "fill-none text-primary/30"
             }`}
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -162,7 +164,7 @@ function StarInput({
 // ==========================================
 
 export default function Testimonials() {
-  // Lista dos testemunhos.
+  // Lista dos testemunhos aprovados.
   const [testimonials, setTestimonials] =
     useState<Testimonial[]>([]);
 
@@ -174,15 +176,17 @@ export default function Testimonials() {
   const [showForm, setShowForm] =
     useState<boolean>(false);
 
-  // Dados introduzidos no formulário.
+  // Dados introduzidos pelo visitante.
   const [form, setForm] =
-    useState<TestimonialForm>({ ...EMPTY_FORM });
+    useState<TestimonialForm>({
+      ...EMPTY_FORM,
+    });
 
   // Estado do envio.
   const [submitting, setSubmitting] =
     useState<boolean>(false);
 
-  // Mensagem de erro do formulário.
+  // Erro do formulário.
   const [submitError, setSubmitError] =
     useState<string>("");
 
@@ -190,7 +194,7 @@ export default function Testimonials() {
   const [submitted, setSubmitted] =
     useState<boolean>(false);
 
-  // Erro no carregamento dos testemunhos.
+  // Erro de carregamento.
   const [loadError, setLoadError] =
     useState<string>("");
 
@@ -198,52 +202,65 @@ export default function Testimonials() {
   // CARREGAR TESTEMUNHOS
   // ========================================
 
+  /**
+   * Consulta os testemunhos públicos
+   * associados ao consultor.
+   *
+   * O Backend devolve apenas
+   * testemunhos aprovados.
+   */
   useEffect(() => {
     const controller = new AbortController();
 
-    const fetchTestimonials = async (): Promise<void> => {
-      try {
-        const response = await fetch(
-          `${API_BASE}/testimonials/consultant/${CONSULTANT_ID}`,
-          {
-            signal: controller.signal,
-          }
-        );
+    const fetchTestimonials =
+      async (): Promise<void> => {
+        try {
+          const response = await fetch(
+            `${API_BASE}/testimonials/consultant/${CONSULTANT_ID}`,
+            {
+              signal: controller.signal,
+            }
+          );
 
-        if (!response.ok) {
-          throw new Error(
+          if (!response.ok) {
+            throw new Error(
+              "Não foi possível carregar os testemunhos."
+            );
+          }
+
+          const data: unknown =
+            await response.json();
+
+          if (!controller.signal.aborted) {
+            setTestimonials(
+              Array.isArray(data)
+                ? (data as Testimonial[])
+                : []
+            );
+
+            setLoadError("");
+          }
+        } catch (error: unknown) {
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          console.error(
+            "Erro ao carregar testemunhos:",
+            error
+          );
+
+          setTestimonials([]);
+
+          setLoadError(
             "Não foi possível carregar os testemunhos."
           );
+        } finally {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
         }
-
-        const data: unknown = await response.json();
-
-        if (!controller.signal.aborted) {
-          setTestimonials(
-            Array.isArray(data)
-              ? (data as Testimonial[])
-              : []
-          );
-          setLoadError("");
-        }
-      } catch (error: unknown) {
-        if (controller.signal.aborted) return;
-
-        console.error(
-          "Erro ao carregar testemunhos:",
-          error
-        );
-
-        setTestimonials([]);
-        setLoadError(
-          "Não foi possível carregar os testemunhos."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
+      };
 
     void fetchTestimonials();
 
@@ -256,6 +273,10 @@ export default function Testimonials() {
   // ATUALIZAR FORMULÁRIO
   // ========================================
 
+  /**
+   * Atualiza o nome ou o texto
+   * introduzido pelo visitante.
+   */
   const updateForm = (
     field: "clientName" | "testimonialText",
     value: string
@@ -266,7 +287,12 @@ export default function Testimonials() {
     }));
   };
 
-  const updateRating = (rating: number): void => {
+  /**
+   * Atualiza a classificação selecionada.
+   */
+  const updateRating = (
+    rating: number
+  ): void => {
     setForm((current) => ({
       ...current,
       rating,
@@ -279,6 +305,12 @@ export default function Testimonials() {
   // ENVIAR TESTEMUNHO
   // ========================================
 
+  /**
+   * Submete um testemunho através da API.
+   *
+   * O testemunho aguarda aprovação
+   * antes de aparecer publicamente.
+   */
   const handleSubmit = async (
     event: FormEvent<HTMLFormElement>
   ): Promise<void> => {
@@ -286,19 +318,29 @@ export default function Testimonials() {
 
     if (submitting) return;
 
-    if (form.rating < 1 || form.rating > 5) {
+    // Validar classificação.
+    if (
+      form.rating < 1 ||
+      form.rating > 5
+    ) {
       setSubmitError(
         "Escolha uma classificação de 1 a 5 estrelas."
       );
       return;
     }
 
+    // Validar nome.
     if (!form.clientName.trim()) {
-      setSubmitError("Introduza o seu nome.");
+      setSubmitError(
+        "Introduza o seu nome."
+      );
       return;
     }
 
-    if (form.testimonialText.trim().length < 10) {
+    // Validar testemunho.
+    if (
+      form.testimonialText.trim().length < 10
+    ) {
       setSubmitError(
         "O testemunho deve ter pelo menos 10 caracteres."
       );
@@ -318,7 +360,8 @@ export default function Testimonials() {
           },
           body: JSON.stringify({
             consultantId: CONSULTANT_ID,
-            clientName: form.clientName.trim(),
+            clientName:
+              form.clientName.trim(),
             testimonialText:
               form.testimonialText.trim(),
             rating: form.rating,
@@ -327,7 +370,8 @@ export default function Testimonials() {
       );
 
       if (!response.ok) {
-        const errorText = await response.text();
+        const errorText =
+          await response.text();
 
         throw new Error(
           errorText ||
@@ -335,11 +379,16 @@ export default function Testimonials() {
         );
       }
 
-      // O testemunho só será apresentado
-      // publicamente depois da aprovação.
+      // Confirmação.
       setSubmitted(true);
+
+      // Fecha o formulário.
       setShowForm(false);
-      setForm({ ...EMPTY_FORM });
+
+      // Limpa os campos.
+      setForm({
+        ...EMPTY_FORM,
+      });
     } catch (error: unknown) {
       setSubmitError(
         error instanceof Error
@@ -357,31 +406,37 @@ export default function Testimonials() {
 
   return (
     <section
-      className="bg-slate-950 px-6 py-20 md:px-12"
+      className="bg-background px-6 py-20 text-primary md:px-12"
       aria-labelledby="testimonials-title"
     >
       <div className="mx-auto max-w-5xl">
 
-        {/* ===================================
+        {/* =====================================
             CABEÇALHO
-           =================================== */}
+           ===================================== */}
 
         <div className="mb-12 text-center">
-          <span className="mb-3 block text-xs font-bold tracking-widest text-orange-500 uppercase">
+
+          {/* SUBTÍTULO */}
+          <span className="mb-3 block text-xs font-bold tracking-widest text-accent uppercase">
             O que dizem os clientes
           </span>
 
+          {/* TÍTULO */}
           <h2
             id="testimonials-title"
-            className="text-3xl font-black text-white md:text-4xl"
+            className="text-3xl font-black text-primary md:text-4xl"
           >
             Testemunhos
           </h2>
+
+          {/* ELEMENTO DECORATIVO */}
+          <div className="mx-auto mt-5 h-0.5 w-14 rounded-full bg-accent" />
         </div>
 
-        {/* ===================================
+        {/* =====================================
             LISTA DE TESTEMUNHOS
-           =================================== */}
+           ===================================== */}
 
         {loading ? (
           <div
@@ -391,73 +446,100 @@ export default function Testimonials() {
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="h-40 animate-pulse rounded-2xl bg-white/5"
+                className="h-40 animate-pulse rounded-2xl border border-primary/10 bg-surface/50"
               />
             ))}
           </div>
         ) : loadError ? (
           <p
             role="alert"
-            className="text-center text-sm text-red-400"
+            className="text-center text-sm text-red-600"
           >
             {loadError}
           </p>
         ) : testimonials.length === 0 ? (
-          <p className="text-center text-sm text-slate-500">
+          <p className="text-center text-sm text-primary/55">
             Ainda não há testemunhos publicados.
           </p>
         ) : (
           <div className="mb-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {testimonials.map((testimonial) => (
-              <article
-                key={testimonial.testimonialId}
-                className="flex flex-col rounded-2xl border border-white/10 bg-slate-900 p-6"
-              >
-                <Stars value={testimonial.rating} />
 
-                <p className="mt-4 flex-1 text-sm leading-relaxed text-slate-300">
-                  &ldquo;{testimonial.testimonialText}&rdquo;
-                </p>
+            {testimonials.map(
+              (testimonial) => (
+                <article
+                  key={testimonial.testimonialId}
+                  className="flex flex-col rounded-2xl border border-primary/10 bg-background p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg hover:shadow-primary/10"
+                >
+                  {/* ESTRELAS */}
+                  <Stars
+                    value={testimonial.rating}
+                  />
 
-                <p className="mt-4 text-sm font-semibold text-white">
-                  {testimonial.clientName}
-                </p>
-              </article>
-            ))}
+                  {/* TESTEMUNHO */}
+                  <p className="mt-4 flex-1 text-sm leading-relaxed text-primary/75">
+                    &ldquo;
+                    {testimonial.testimonialText}
+                    &rdquo;
+                  </p>
+
+                  {/* SEPARADOR */}
+                  <div className="mt-5 mb-3 h-px w-10 bg-accent/40" />
+
+                  {/* NOME DO CLIENTE */}
+                  <p className="text-sm font-semibold text-primary">
+                    {testimonial.clientName}
+                  </p>
+                </article>
+              )
+            )}
           </div>
         )}
 
-        {/* ===================================
+        {/* =====================================
             DEIXAR TESTEMUNHO
-           =================================== */}
+           ===================================== */}
 
         <div className="mx-auto max-w-lg">
 
+          {/* ABRIR FORMULÁRIO */}
           {!showForm && !submitted && (
             <button
               type="button"
-              onClick={() => setShowForm(true)}
-              className="w-full text-center text-sm font-medium text-orange-400 transition-colors hover:text-orange-300"
+              onClick={() =>
+                setShowForm(true)
+              }
+              className="w-full rounded-xl border border-accent/40 bg-accent/5 px-5 py-3 text-center text-sm font-semibold text-accent transition-all duration-300 hover:border-accent hover:bg-accent hover:text-white"
             >
-              Já trabalhou comigo? Deixe o seu testemunho →
+              Já trabalhou comigo?
+              Deixe o seu testemunho →
             </button>
           )}
 
-          {/* Formulário */}
+          {/* =================================
+              FORMULÁRIO
+             ================================= */}
+
           {showForm && !submitted && (
             <form
               onSubmit={(event) =>
                 void handleSubmit(event)
               }
-              className="space-y-4 rounded-2xl border border-white/10 bg-slate-900 p-6"
+              className="space-y-5 rounded-2xl border border-primary/10 bg-surface/35 p-6 shadow-sm"
             >
-              <h3 className="mb-1 text-sm font-semibold text-white">
+              {/* CABEÇALHO */}
+              <h3 className="mb-1 text-lg font-semibold text-primary">
                 Deixe o seu testemunho
               </h3>
 
-              {/* Classificação */}
+              <p className="text-xs leading-relaxed text-primary/60">
+                Partilhe a sua experiência
+                e ajude outros clientes
+                a conhecer o nosso trabalho.
+              </p>
+
+              {/* CLASSIFICAÇÃO */}
               <div>
-                <p className="mb-1.5 text-xs text-slate-400">
+                <p className="mb-1.5 text-xs font-medium text-primary/70">
                   A sua classificação
                 </p>
 
@@ -467,11 +549,11 @@ export default function Testimonials() {
                 />
               </div>
 
-              {/* Nome */}
+              {/* NOME */}
               <div>
                 <label
                   htmlFor="testimonial-client-name"
-                  className="mb-1.5 block text-xs text-slate-400"
+                  className="mb-1.5 block text-xs font-medium text-primary/70"
                 >
                   O seu nome
                 </label>
@@ -489,15 +571,15 @@ export default function Testimonials() {
                       event.target.value
                     )
                   }
-                  className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                  className="w-full rounded-xl border border-primary/15 bg-background px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/20"
                 />
               </div>
 
-              {/* Testemunho */}
+              {/* EXPERIÊNCIA */}
               <div>
                 <label
                   htmlFor="testimonial-text"
-                  className="mb-1.5 block text-xs text-slate-400"
+                  className="mb-1.5 block text-xs font-medium text-primary/70"
                 >
                   A sua experiência
                 </label>
@@ -516,32 +598,38 @@ export default function Testimonials() {
                       event.target.value
                     )
                   }
-                  className="w-full resize-none rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-primary/15 bg-background px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/20"
                 />
               </div>
 
-              {/* Mensagem de erro */}
+              {/* MENSAGEM DE ERRO */}
               {submitError && (
                 <p
                   role="alert"
-                  className="text-xs text-red-400"
+                  className="text-xs text-red-600"
                 >
                   {submitError}
                 </p>
               )}
 
-              {/* Ações */}
+              {/* =================================
+                  AÇÕES
+                 ================================= */}
+
               <div className="flex items-center gap-3">
+
+                {/* ENVIAR */}
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 rounded-xl bg-orange-500 py-3 font-semibold text-white transition-all hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-accent py-3 font-semibold text-white shadow-sm transition-all duration-300 hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting
                     ? "A enviar..."
                     : "Enviar testemunho"}
                 </button>
 
+                {/* CANCELAR */}
                 <button
                   type="button"
                   disabled={submitting}
@@ -549,7 +637,7 @@ export default function Testimonials() {
                     setShowForm(false);
                     setSubmitError("");
                   }}
-                  className="px-4 text-sm text-slate-500 hover:text-white disabled:opacity-50"
+                  className="px-4 text-sm font-medium text-primary/60 transition-colors hover:text-accent disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -557,22 +645,28 @@ export default function Testimonials() {
             </form>
           )}
 
-          {/* Confirmação */}
+          {/* =================================
+              CONFIRMAÇÃO DE ENVIO
+             ================================= */}
+
           {submitted && (
             <div
               role="status"
-              className="rounded-2xl border border-emerald-500/20 bg-slate-900 p-6 text-center"
+              className="rounded-2xl border border-emerald-500/25 bg-emerald-50 p-6 text-center shadow-sm"
             >
-              <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20 text-lg text-emerald-400">
+              {/* ÍCONE */}
+              <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-lg text-emerald-700">
                 ✓
               </div>
 
-              <p className="mb-1 font-semibold text-emerald-400">
+              {/* MENSAGEM */}
+              <p className="mb-1 font-semibold text-emerald-800">
                 Obrigado pelo seu testemunho!
               </p>
 
-              <p className="text-xs text-slate-500">
-                Vai ficar visível assim que for revisto.
+              <p className="text-xs text-emerald-800/75">
+                Vai ficar visível assim que
+                for revisto.
               </p>
             </div>
           )}

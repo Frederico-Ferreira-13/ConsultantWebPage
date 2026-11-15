@@ -1,4 +1,3 @@
-
 import type { ReactNode } from "react";
 
 import {
@@ -10,6 +9,10 @@ import {
 
 import { useAuth } from "../../context/useAuth";
 
+// ==========================================
+// TIPOS
+// ==========================================
+
 /**
  * Representa uma opção da barra
  * de navegação da área pessoal.
@@ -19,6 +22,10 @@ interface DashboardNavItem {
   label: string;
   icon: ReactNode;
 }
+
+// ==========================================
+// NAVEGAÇÃO DA ÁREA PESSOAL
+// ==========================================
 
 const NAV_ITEMS: DashboardNavItem[] = [
   {
@@ -41,7 +48,6 @@ const NAV_ITEMS: DashboardNavItem[] = [
       </svg>
     ),
   },
-
   {
     to: "/observatorio",
     label: "Mercado",
@@ -62,7 +68,6 @@ const NAV_ITEMS: DashboardNavItem[] = [
       </svg>
     ),
   },
-
   {
     to: "/avaliacao",
     label: "Estudo de Mercado",
@@ -83,7 +88,6 @@ const NAV_ITEMS: DashboardNavItem[] = [
       </svg>
     ),
   },
-
   {
     to: "/discquiz",
     label: "Perfil DISC",
@@ -104,7 +108,6 @@ const NAV_ITEMS: DashboardNavItem[] = [
       </svg>
     ),
   },
-
   {
     to: "/dashboard/definicoes",
     label: "Definições",
@@ -133,22 +136,29 @@ const NAV_ITEMS: DashboardNavItem[] = [
   },
 ];
 
+// ==========================================
+// DASHBOARD LAYOUT
+// ==========================================
+
 /**
  * Estrutura principal da área pessoal
  * dos utilizadores autenticados.
  *
  * Inclui:
- * - Barra de navegação horizontal.
+ * - Navegação horizontal.
+ * - Identidade visual da marca.
  * - Informações do utilizador.
+ * - Acesso administrativo, quando aplicável.
  * - Logout.
  * - Conteúdo das rotas filhas.
  */
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
 
-  const isAdmin = user?.usersRoleId === 1;
-
   const navigate = useNavigate();
+
+  // Verifica se é administrador.
+  const isAdmin = user?.usersRoleId === 1;
 
   // ========================================
   // DADOS DO UTILIZADOR
@@ -178,30 +188,40 @@ export default function DashboardLayout() {
   // ========================================
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background text-primary">
 
       {/* =====================================
           BARRA DE NAVEGAÇÃO
          ===================================== */}
 
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-40 border-b border-primary/10 bg-background/95 shadow-sm backdrop-blur-md">
 
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-6">
+        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3">
 
-          {/* LOGÓTIPO */}
+          {/* =================================
+              LOGÓTIPO E IDENTIDADE
+             ================================= */}
+
           <Link
             to="/"
-            className="group flex shrink-0 items-center gap-2"
+            className="group flex shrink-0 items-center gap-3"
+            aria-label="Ir para a página inicial"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500 transition-transform group-hover:rotate-6">
-              <span className="text-xs font-black text-white">
-                F
+            <img
+              src="/images/pedro-fernandes-logo.png"
+              alt="Pedro Fernandes Real Estate"
+              className="h-11 w-11 object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+
+            <div className="hidden flex-col sm:flex">
+              <span className="text-sm font-bold leading-tight text-primary">
+                Pedro Fernandes
+              </span>
+
+              <span className="text-[10px] font-semibold tracking-[0.15em] text-accent uppercase">
+                Área Pessoal
               </span>
             </div>
-
-            <span className="hidden text-sm font-semibold text-slate-800 sm:block">
-              Área Pessoal
-            </span>
           </Link>
 
           {/* =================================
@@ -209,19 +229,20 @@ export default function DashboardLayout() {
              ================================= */}
 
           <nav
-            className="flex items-center gap-1 overflow-x-auto"
+            className="order-3 flex w-full items-center gap-1 overflow-x-auto pb-1 lg:order-2 lg:w-auto lg:pb-0"
             aria-label="Navegação da área pessoal"
           >
-            {/* ACESSO AO DASHBOARD ADMINISTRATIVO */}
+
+            {/* DASHBOARD ADMINISTRATIVO */}
             {isAdmin && (
               <NavLink
                 to="/admin"
                 title="Dashboard Administrativo"
                 className={({ isActive }) =>
-                  `flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  `flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-300 ${
                     isActive
-                      ? "bg-[#AD816B] text-white"
-                      : "bg-[#152131] text-white hover:bg-[#233244]"
+                      ? "bg-accent text-white"
+                      : "bg-primary text-white hover:bg-accent"
                   }`
                 }
               >
@@ -270,17 +291,17 @@ export default function DashboardLayout() {
               </NavLink>
             )}
 
-            {/* RESTANTES OPÇÕES DA ÁREA PESSOAL */}
+            {/* RESTANTES OPÇÕES */}
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 title={item.label}
                 className={({ isActive }) =>
-                  `flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  `flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-all duration-300 ${
                     isActive
-                      ? "bg-orange-50 text-orange-600"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                      ? "bg-accent/10 text-accent"
+                      : "text-primary/65 hover:bg-surface/50 hover:text-accent"
                   }`
                 }
               >
@@ -297,22 +318,22 @@ export default function DashboardLayout() {
               UTILIZADOR E LOGOUT
              ================================= */}
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="order-2 flex shrink-0 items-center gap-3 lg:order-3">
 
             {/* INFORMAÇÕES DO UTILIZADOR */}
             <div className="hidden flex-col items-end sm:flex">
-              <span className="text-xs font-medium text-slate-800">
+              <span className="text-xs font-semibold text-primary">
                 {displayName}
               </span>
 
-              <span className="text-[10px] text-slate-400">
+              <span className="max-w-36 truncate text-[10px] text-primary/50">
                 {user?.email ?? ""}
               </span>
             </div>
 
             {/* AVATAR */}
             <div
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-600"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-xs font-bold text-accent"
               title={displayName}
             >
               {userInitial}
@@ -322,7 +343,7 @@ export default function DashboardLayout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="text-slate-400 transition-colors hover:text-red-500"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-primary/50 transition-all duration-300 hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-accent"
               aria-label="Terminar sessão"
               title="Sair"
             >
@@ -349,7 +370,7 @@ export default function DashboardLayout() {
           CONTEÚDO PRINCIPAL
          ===================================== */}
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className="mx-auto w-full max-w-7xl px-6 py-8">
         <Outlet />
       </main>
     </div>

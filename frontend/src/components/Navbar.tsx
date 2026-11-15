@@ -3,11 +3,6 @@ import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/useAuth";
-import { ROLES } from "../config/roles";
-
-// ==========================================
-// TIPOS
-// ==========================================
 
 interface NavLinkProps {
   to: string;
@@ -16,10 +11,6 @@ interface NavLinkProps {
   isScrolled: boolean;
   onClick?: () => void;
 }
-
-// ==========================================
-// ÍCONES
-// ==========================================
 
 const ICONS = {
   home: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6",
@@ -31,27 +22,13 @@ const ICONS = {
   admin: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z",
 };
 
-// ==========================================
-// NAVBAR
-// ==========================================
-
 export default function Navbar() {
-  const [isScrolled, setIsScrolled] = useState<boolean>(
-    false
-  );
-
-  const [isMobileMenuOpen, setIsMobileMenuOpen] =
-    useState<boolean>(false);
-
-  const [isLoggingOut, setIsLoggingOut] =
-    useState<boolean>(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-
-  // ========================================
-  // PERFIL DO UTILIZADOR
-  // ========================================
 
   // Mantemos temporariamente o contrato atual.
   // Posteriormente será substituído por uma role
@@ -66,16 +43,11 @@ export default function Navbar() {
     ? "Painel Admin"
     : "Área Pessoal";
 
-  // ========================================
-  // SCROLL
-  // ========================================
-
   useEffect(() => {
     const handleScroll = (): void => {
       setIsScrolled(window.scrollY > 50);
     };
 
-    // Verifica também a posição inicial.
     handleScroll();
 
     window.addEventListener("scroll", handleScroll, {
@@ -87,17 +59,9 @@ export default function Navbar() {
     };
   }, []);
 
-  // ========================================
-  // FECHAR MENU MOBILE
-  // ========================================
-
   const closeMobileMenu = (): void => {
     setIsMobileMenuOpen(false);
   };
-
-  // ========================================
-  // LOGOUT
-  // ========================================
 
   const handleLogout = async (): Promise<void> => {
     if (isLoggingOut) return;
@@ -115,10 +79,6 @@ export default function Navbar() {
     }
   };
 
-  // ========================================
-  // ACESSO À AVALIAÇÃO
-  // ========================================
-
   const handleAvaliarClick = (
     event: MouseEvent<HTMLAnchorElement>
   ): void => {
@@ -130,60 +90,82 @@ export default function Navbar() {
     }
   };
 
-  // ========================================
-  // FAVORITOS
-  // ========================================
-
   const favoritesLink = user
     ? "/dashboard/favoritos"
     : "/login";
-
-  // ========================================
-  // RENDERIZAÇÃO
-  // ========================================
 
   return (
     <>
       <nav
         aria-label="Navegação principal"
-        className={`fixed z-50 rounded-2xl border border-white/10 bg-slate-950/70 shadow-[0_8px_30px_rgb(0,0,0,0.4)] backdrop-blur-2xl transition-all duration-500 ease-in-out ${
-          isScrolled
-            ? "top-4 left-1/2 flex w-[95%] -translate-x-1/2 flex-row items-center justify-between px-4 py-3 md:top-6 md:right-6 md:left-auto md:w-16 md:translate-x-0 md:flex-col md:py-6"
-            : "top-4 left-1/2 flex w-[95%] max-w-6xl -translate-x-1/2 flex-row items-center justify-between px-4 py-4 md:px-6"
-        }`}
+        className={`
+          fixed z-50
+          rounded-2xl
+          border border-accent/20
+          bg-primary/95
+          shadow-[0_10px_35px_rgba(0,0,0,0.30)]
+          backdrop-blur-2xl
+          transition-all duration-500 ease-in-out
+          ${
+            isScrolled
+              ? "top-4 left-1/2 flex w-[95%] -translate-x-1/2 flex-row items-center justify-between px-4 py-3 md:top-6 md:right-6 md:left-auto md:w-16 md:translate-x-0 md:flex-col md:px-2 md:py-6"
+              : "top-4 left-1/2 flex w-[95%] max-w-6xl -translate-x-1/2 flex-row items-center justify-between px-4 py-4 md:px-6"
+          }
+        `}
       >
-        {/* ===================================
-            IDENTIDADE
-           =================================== */}
+        {/* IDENTIDADE VISUAL */}
 
         <Link
           to="/"
           onClick={closeMobileMenu}
-          className="group flex shrink-0 items-center gap-2"
-          aria-label="Página inicial"
+          className="group flex min-w-0 shrink-0 items-center gap-3"
+          aria-label="Pedro Fernandes Real Estate - Página inicial"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-tr from-orange-500 to-orange-600 shadow-lg shadow-orange-500/20 transition-transform group-hover:rotate-6">
-            <span className="text-lg font-black text-white">
-              F
-            </span>
+          {/* Monograma provisório.
+              Substituiremos pelo logótipo oficial. */}
+
+          <div
+            className="
+              flex h-20 w-20 shrink-0
+              items-center justify-center
+              transition-transform duration-300
+              group-hover:scale-105
+            "
+          >
+            <img
+              src="/images/pedro-fernandes-logo.png"
+              alt="Pedro Fernandes Real Estate"
+              className="h-full w-full object-contain"
+            />
           </div>
 
           {!isScrolled && (
-            <div className="flex flex-col">
-              <span className="text-sm leading-none font-bold tracking-tight text-white">
-                FREDERICO
+            <div className="flex min-w-0 flex-col">
+              <span
+                className="
+                  text-xs leading-none
+                  font-semibold tracking-[0.12em]
+                  text-white
+                  sm:text-sm
+                "
+              >
+                PEDRO FERNANDES
               </span>
 
-              <span className="mt-1 text-[9px] font-semibold tracking-[0.2em] text-orange-500 uppercase">
-                Consultor
+              <span
+                className="
+                  mt-1 text-[10px]
+                  font-medium tracking-[0.25em]
+                  text-accent uppercase
+                "
+              >
+                REAL ESTATE
               </span>
             </div>
           )}
         </Link>
 
-        {/* ===================================
-            NAVEGAÇÃO DESKTOP
-           =================================== */}
+        {/* NAVEGAÇÃO DESKTOP */}
 
         <div
           className={`hidden items-center transition-all duration-500 md:flex ${
@@ -228,9 +210,25 @@ export default function Navbar() {
                 disabled={isLoggingOut}
                 title="Terminar sessão"
                 aria-label="Terminar sessão"
-                className="group flex items-center justify-center text-slate-300 transition-colors hover:text-red-500 disabled:opacity-50"
+                className="
+                  group mr-4
+                  flex items-center justify-center
+                  text-white/70
+                  transition-colors duration-300
+                  hover:text-red-300
+                  disabled:opacity-50
+                "
               >
-                <div className="rounded-xl border border-white/5 bg-white/5 p-3 transition-all group-hover:bg-red-500/10">
+                <div
+                  className="
+                    rounded-xl
+                    border border-white/10
+                    bg-white/5 p-3
+                    transition-all duration-300
+                    group-hover:border-red-400/30
+                    group-hover:bg-red-400/10
+                  "
+                >
                   <NavIcon path={ICONS.logout} />
                 </div>
 
@@ -251,9 +249,7 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* ===================================
-            AÇÕES DESKTOP
-           =================================== */}
+        {/* AÇÕES DESKTOP */}
 
         <div
           className={`hidden items-center transition-all duration-500 md:flex ${
@@ -262,19 +258,42 @@ export default function Navbar() {
               : "flex-row gap-3"
           }`}
         >
+          {/* Favoritos */}
+
           <Link
             to={favoritesLink}
-            className="relative rounded-xl bg-white/5 p-3 text-slate-400 transition-colors hover:text-orange-500"
+            className="
+              relative rounded-xl
+              border border-white/10
+              bg-white/5 p-3
+              text-white/70
+              transition-all duration-300
+              hover:border-accent/40
+              hover:bg-accent/10
+              hover:text-accent
+            "
             title="Favoritos"
             aria-label="Favoritos"
           >
             <NavIcon path={ICONS.favorites} />
           </Link>
 
+          {/* Avaliar imóvel */}
+
           <Link
             to="/avaliacao"
             onClick={handleAvaliarClick}
-            className="flex shrink-0 items-center justify-center rounded-xl bg-orange-500 p-3 font-semibold text-white transition-all duration-300 hover:bg-orange-600"
+            className="
+              flex shrink-0
+              items-center justify-center
+              rounded-xl
+              bg-accent p-3
+              font-semibold text-primary
+              shadow-lg shadow-black/10
+              transition-all duration-300
+              hover:bg-[#c5a08a]
+              hover:shadow-xl
+            "
             title="Avaliar imóvel"
           >
             {isScrolled ? (
@@ -287,9 +306,7 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* ===================================
-            BOTÃO MENU MOBILE
-           =================================== */}
+        {/* BOTÃO MENU MOBILE */}
 
         <button
           type="button"
@@ -303,7 +320,17 @@ export default function Navbar() {
           }
           aria-expanded={isMobileMenuOpen}
           aria-controls="mobile-navigation"
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white md:hidden"
+          className="
+            flex h-10 w-10
+            items-center justify-center
+            rounded-xl
+            border border-accent/30
+            bg-accent/10
+            text-accent
+            transition-colors duration-300
+            hover:bg-accent/20
+            md:hidden
+          "
         >
           <span aria-hidden="true" className="text-xl">
             {isMobileMenuOpen ? "×" : "☰"}
@@ -311,14 +338,20 @@ export default function Navbar() {
         </button>
       </nav>
 
-      {/* =====================================
-          NAVEGAÇÃO MOBILE
-         ===================================== */}
+      {/* NAVEGAÇÃO MOBILE */}
 
       {isMobileMenuOpen && (
         <div
           id="mobile-navigation"
-          className="fixed top-20 right-4 left-4 z-40 rounded-2xl border border-white/10 bg-slate-950 p-4 shadow-2xl md:hidden"
+          className="
+            fixed top-20 right-4 left-4 z-40
+            rounded-2xl
+            border border-accent/20
+            bg-primary
+            p-4
+            shadow-2xl
+            md:hidden
+          "
         >
           <div className="flex flex-col gap-2">
             <MobileLink
@@ -363,7 +396,14 @@ export default function Navbar() {
                   type="button"
                   disabled={isLoggingOut}
                   onClick={() => void handleLogout()}
-                  className="rounded-xl px-4 py-3 text-left text-sm font-medium text-red-400 hover:bg-white/5 disabled:opacity-50"
+                  className="
+                    rounded-xl px-4 py-3
+                    text-left text-sm font-medium
+                    text-red-300
+                    transition-colors
+                    hover:bg-white/5
+                    disabled:opacity-50
+                  "
                 >
                   Terminar sessão
                 </button>
@@ -381,10 +421,6 @@ export default function Navbar() {
     </>
   );
 }
-
-// ==========================================
-// ÍCONE REUTILIZÁVEL
-// ==========================================
 
 function NavIcon({ path }: { path: string }) {
   return (
@@ -405,10 +441,6 @@ function NavIcon({ path }: { path: string }) {
   );
 }
 
-// ==========================================
-// LINK DESKTOP
-// ==========================================
-
 function NavLink({
   to,
   icon,
@@ -420,11 +452,25 @@ function NavLink({
     <Link
       to={to}
       onClick={onClick}
-      className="group flex items-center justify-center text-slate-300 transition-colors hover:text-white"
+      className="
+        group flex items-center justify-center
+        text-white/75
+        transition-colors duration-300
+        hover:text-accent
+      "
       title={label}
       aria-label={label}
     >
-      <div className="rounded-xl border border-white/5 bg-white/5 p-3 transition-all group-hover:bg-white/10">
+      <div
+        className="
+          rounded-xl
+          border border-white/10
+          bg-white/5 p-3
+          transition-all duration-300
+          group-hover:border-accent/40
+          group-hover:bg-accent/10
+        "
+      >
         <NavIcon path={icon} />
       </div>
 
@@ -436,10 +482,6 @@ function NavLink({
     </Link>
   );
 }
-
-// ==========================================
-// LINK MOBILE
-// ==========================================
 
 function MobileLink({
   to,
@@ -454,7 +496,14 @@ function MobileLink({
     <Link
       to={to}
       onClick={onClick}
-      className="rounded-xl px-4 py-3 text-sm font-medium text-slate-200 transition-colors hover:bg-white/5 hover:text-orange-400"
+      className="
+        rounded-xl px-4 py-3
+        text-sm font-medium
+        text-white/80
+        transition-all duration-300
+        hover:bg-accent/10
+        hover:text-accent
+      "
     >
       {label}
     </Link>

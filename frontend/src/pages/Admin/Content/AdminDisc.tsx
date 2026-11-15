@@ -1,7 +1,12 @@
+
 import { useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "../../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../../config/api";
+
+// ==========================================
+// TIPOS
+// ==========================================
 
 /**
  * Os quatro perfis DISC.
@@ -14,26 +19,18 @@ type DiscProfile = "D" | "I" | "S" | "C";
 type DiscFilter = "Todos" | DiscProfile;
 
 /**
- * Dados associados ao contacto de um lead.
- */
-interface LeadContact {
-  email?: string | null;
-  phoneNumber?: string | null;
-}
-
-/**
- * Estrutura dos leads utilizados nesta página.
- *
- * Deve corresponder aos dados devolvidos
- * pelo endpoint GET /leads.
+ * Estrutura dos leads devolvidos pela API.
  */
 interface Lead {
-  inquiryId: number;
+  leadId: number;
+  realEstateId: number | null;
+  consultantId: number | null;
   clientName: string;
-  message?: string | null;
-  contact?: LeadContact | null;
-  createdAt?: string | null;
-  status?: string | null;
+  email: string;
+  phone: string;
+  message: string;
+  createdAt: string;
+  status: string;
 }
 
 /**
@@ -49,46 +46,52 @@ interface DiscLead extends Lead {
 interface ProfileMeta {
   label: string;
   emoji: string;
-  color: string;
   bg: string;
   border: string;
   text: string;
 }
 
+// ==========================================
+// CONFIGURAÇÃO DOS PERFIS
+// ==========================================
+
+/**
+ * As cores dos perfis DISC são mantidas
+ * para facilitar a identificação visual.
+ *
+ * A identidade da marca é utilizada
+ * nos elementos estruturais e interativos.
+ */
 const PROFILE_META: Record<DiscProfile, ProfileMeta> = {
   D: {
     label: "Dominante",
     emoji: "🦁",
-    color: "#E54040",
     bg: "bg-red-500/10",
-    border: "border-red-500/20",
+    border: "border-red-500/25",
     text: "text-red-400",
   },
 
   I: {
     label: "Influente",
     emoji: "🌟",
-    color: "#F59E0B",
     bg: "bg-amber-500/10",
-    border: "border-amber-500/20",
+    border: "border-amber-500/25",
     text: "text-amber-400",
   },
 
   S: {
     label: "Estável",
     emoji: "🏡",
-    color: "#10B981",
     bg: "bg-emerald-500/10",
-    border: "border-emerald-500/20",
+    border: "border-emerald-500/25",
     text: "text-emerald-400",
   },
 
   C: {
     label: "Consciencioso",
     emoji: "🔬",
-    color: "#6366F1",
     bg: "bg-indigo-500/10",
-    border: "border-indigo-500/20",
+    border: "border-indigo-500/25",
     text: "text-indigo-400",
   },
 };
@@ -105,9 +108,13 @@ const FILTERS: DiscFilter[] = [
   ...DISC_PROFILES,
 ];
 
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
+
 /**
- * Verifica se uma string representa
- * um dos quatro perfis DISC.
+ * Verifica se a string corresponde
+ * a um dos quatro perfis DISC.
  */
 function isDiscProfile(
   value: string
@@ -118,16 +125,13 @@ function isDiscProfile(
 }
 
 /**
- * Extrai o perfil DISC de uma mensagem.
+ * Extrai o perfil DISC da mensagem.
  *
  * Exemplo:
  * "Perfil Dominante (D)"
  *
  * Resultado:
  * "D"
- *
- * Se não encontrar um perfil válido,
- * devolve null.
  */
 function extractProfile(
   message?: string | null
@@ -150,11 +154,8 @@ function extractProfile(
 }
 
 /**
- * Confirma os campos essenciais
+ * Verifica os campos essenciais
  * de um lead recebido da API.
- *
- * A validação pode ser alargada
- * quando confirmarmos o DTO definitivo.
  */
 function isLead(value: unknown): value is Lead {
   if (
@@ -168,18 +169,18 @@ function isLead(value: unknown): value is Lead {
   const item = value as Record<string, unknown>;
 
   return (
-    typeof item.inquiryId === "number" &&
+    typeof item.leadId === "number" &&
     typeof item.clientName === "string" &&
-    (
-      item.message === undefined ||
-      item.message === null ||
-      typeof item.message === "string"
-    )
+    typeof item.email === "string" &&
+    typeof item.phone === "string" &&
+    typeof item.message === "string" &&
+    typeof item.status === "string" &&
+    typeof item.createdAt === "string"
   );
 }
 
 /**
- * Apresenta a data no formato português.
+ * Formata a data para português de Portugal.
  */
 function formatDate(
   value?: string | null
@@ -201,23 +202,44 @@ function formatDate(
   });
 }
 
-export default function AdminDisc() {
-  const { token } = useAuth();
+// ==========================================
+// ADMIN DISC
+// ==========================================
 
+export default function AdminDisc() {
+  const { user, token } = useAuth();
+
+  // Leads recebidas da API.
   const [leads, setLeads] =
     useState<Lead[]>([]);
 
+  // Estado de carregamento.
   const [loading, setLoading] =
     useState<boolean>(true);
 
+  // Mensagem de erro.
   const [error, setError] =
     useState<string>("");
 
+  // Filtro selecionado.
   const [activeFilter, setActiveFilter] =
     useState<DiscFilter>("Todos");
 
+  // ========================================
+  // CARREGAR LEADS
+  // ========================================
+
+  /**
+   * Consulta as Leads associadas
+   * ao utilizador autenticado.
+   *
+   * Mantém a integração existente
+   * com o LeadsController.
+   */
   useEffect(() => {
-    if (!token) {
+    if (!token || user?.userId == null) {
+      setLeads([]);
+      setLoading(false);
       return;
     }
 
@@ -229,8 +251,9 @@ export default function AdminDisc() {
 
       try {
         const response = await fetch(
-          `${API_BASE}/leads`,
+          `${API_BASE}/leads/consultant/${user.userId}`,
           {
+            method: "GET",
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -240,20 +263,25 @@ export default function AdminDisc() {
 
         if (!response.ok) {
           throw new Error(
-            "Não foi possível carregar os resultados do DISC."
+            `Não foi possível carregar os resultados DISC. HTTP ${response.status}`
           );
         }
 
-        const data: unknown = await response.json();
+        const data: unknown =
+          await response.json();
 
         if (controller.signal.aborted) {
           return;
         }
 
+        if (!Array.isArray(data)) {
+          throw new Error(
+            "A API não devolveu uma lista válida de Leads."
+          );
+        }
+
         const validLeads: Lead[] =
-          Array.isArray(data)
-            ? data.filter(isLead)
-            : [];
+          data.filter(isLead);
 
         setLeads(validLeads);
       } catch (error: unknown) {
@@ -267,7 +295,9 @@ export default function AdminDisc() {
         );
 
         setError(
-          "Não foi possível carregar os resultados do DISC."
+          error instanceof Error
+            ? error.message
+            : "Não foi possível carregar os resultados DISC."
         );
 
         setLeads([]);
@@ -283,11 +313,15 @@ export default function AdminDisc() {
     return () => {
       controller.abort();
     };
-  }, [token]);
+  }, [token, user?.userId]);
+
+  // ========================================
+  // PROCESSAR RESULTADOS DISC
+  // ========================================
 
   /**
-   * Processa os leads e mantém apenas
-   * aqueles que contêm um perfil DISC.
+   * Mantém apenas os leads
+   * que contêm um perfil DISC.
    */
   const discLeads = useMemo<DiscLead[]>(() => {
     return leads.flatMap((lead) => {
@@ -308,9 +342,13 @@ export default function AdminDisc() {
     });
   }, [leads]);
 
+  // ========================================
+  // CONTAGEM POR PERFIL
+  // ========================================
+
   /**
-   * Calcula quantos contactos existem
-   * em cada perfil comportamental.
+   * Calcula o número de pessoas
+   * associado a cada perfil DISC.
    */
   const counts = useMemo<
     Record<DiscProfile, number>
@@ -335,11 +373,17 @@ export default function AdminDisc() {
     );
   }, [discLeads]);
 
+  // ========================================
+  // FILTRAR RESULTADOS
+  // ========================================
+
   /**
-   * Apresenta todos os resultados
-   * ou apenas os do perfil selecionado.
+   * Apresenta todos os perfis
+   * ou apenas o perfil selecionado.
    */
-  const filteredLeads = useMemo<DiscLead[]>(() => {
+  const filteredLeads = useMemo<
+    DiscLead[]
+  >(() => {
     if (activeFilter === "Todos") {
       return discLeads;
     }
@@ -350,11 +394,15 @@ export default function AdminDisc() {
     );
   }, [discLeads, activeFilter]);
 
+  // ========================================
+  // SESSÃO NÃO DISPONÍVEL
+  // ========================================
+
   if (!token) {
     return (
       <div
         role="alert"
-        className="rounded-xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="rounded-2xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         É necessário iniciar sessão para consultar
         os resultados DISC.
@@ -362,19 +410,23 @@ export default function AdminDisc() {
     );
   }
 
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
+
   return (
     <div className="space-y-6">
 
-      {/* ===================================
+      {/* =====================================
           CABEÇALHO
-         =================================== */}
+         ===================================== */}
 
       <div>
         <h1 className="text-2xl font-bold text-white">
           Perfis DISC
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-surface/65">
           {discLeads.length}{" "}
           {discLeads.length === 1
             ? "pessoa fez"
@@ -383,30 +435,34 @@ export default function AdminDisc() {
         </p>
       </div>
 
-      {/* ===================================
+      {/* =====================================
           DISTRIBUIÇÃO POR PERFIL
-         =================================== */}
+         ===================================== */}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+
         {DISC_PROFILES.map((profile) => {
           const meta = PROFILE_META[profile];
 
           return (
             <div
               key={profile}
-              className={`rounded-2xl border bg-slate-900 p-5 ${meta.border}`}
+              className={`rounded-2xl border bg-primary p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-black/20 ${meta.border}`}
             >
-              <div className="mb-2 text-2xl">
+              {/* ÍCONE */}
+              <div className="mb-3 text-2xl">
                 {meta.emoji}
               </div>
 
+              {/* CONTAGEM */}
               <p
-                className={`text-2xl font-black ${meta.text}`}
+                className={`text-3xl font-black ${meta.text}`}
               >
                 {counts[profile]}
               </p>
 
-              <p className="mt-1 text-xs text-slate-500">
+              {/* NOME DO PERFIL */}
+              <p className="mt-2 text-xs text-surface/70">
                 {meta.label}
               </p>
             </div>
@@ -414,9 +470,9 @@ export default function AdminDisc() {
         })}
       </div>
 
-      {/* ===================================
+      {/* =====================================
           FILTROS
-         =================================== */}
+         ===================================== */}
 
       <div
         className="flex flex-wrap items-center gap-2"
@@ -440,10 +496,10 @@ export default function AdminDisc() {
               aria-pressed={
                 activeFilter === filter
               }
-              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
                 activeFilter === filter
-                  ? "border-orange-500 bg-orange-500 text-white"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:border-white/30"
+                  ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
+                  : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
               }`}
             >
               {label}
@@ -452,28 +508,32 @@ export default function AdminDisc() {
         })}
       </div>
 
-      {/* ===================================
+      {/* =====================================
           MENSAGEM DE ERRO
-         =================================== */}
+         ===================================== */}
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
         >
           {error}
         </div>
       )}
 
-      {/* ===================================
+      {/* =====================================
           LISTA DE RESULTADOS
-         =================================== */}
+         ===================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
 
         {loading ? (
+          // ===================================
+          // CARREGAMENTO
+          // ===================================
+
           <div
-            className="space-y-2 p-6"
+            className="space-y-3 p-6"
             role="status"
             aria-label="A carregar resultados DISC"
           >
@@ -485,55 +545,79 @@ export default function AdminDisc() {
             ))}
           </div>
         ) : filteredLeads.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            Nenhum resultado do DISC encontrado
-            para este filtro.
-          </p>
+          // ===================================
+          // SEM RESULTADOS
+          // ===================================
+
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-2xl">
+              📊
+            </div>
+
+            <p className="text-sm font-semibold text-white">
+              Nenhum resultado encontrado
+            </p>
+
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
+              Ainda não existem resultados DISC
+              associados ao filtro selecionado.
+            </p>
+          </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          // ===================================
+          // RESULTADOS
+          // ===================================
+
+          <div className="divide-y divide-white/10">
+
             {filteredLeads.map((lead) => {
               const meta =
                 PROFILE_META[lead.discProfile];
 
               return (
                 <article
-                  key={lead.inquiryId}
-                  className="flex items-center justify-between gap-4 px-6 py-4"
+                  key={lead.leadId}
+                  className="flex items-center justify-between gap-4 px-6 py-5 transition-colors duration-300 hover:bg-white/5"
                 >
                   <div className="min-w-0 flex-1">
 
-                    {/* Nome e perfil */}
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-medium text-white">
+                    {/* NOME E PERFIL */}
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+
+                      <p className="truncate text-sm font-semibold text-white">
                         {lead.clientName}
                       </p>
 
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.bg} ${meta.border} ${meta.text}`}
+                        className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${meta.bg} ${meta.border} ${meta.text}`}
                       >
-                        {meta.emoji} {meta.label}
+                        {meta.emoji}{" "}
+                        {meta.label}
                       </span>
                     </div>
 
-                    {/* Contactos */}
-                    <p className="truncate text-xs text-slate-500">
-                      {lead.contact?.email ?? "—"}
+                    {/* CONTACTOS */}
+                    <p className="truncate text-xs text-surface/70">
+                      {lead.email || "—"}
 
-                      {lead.contact?.phoneNumber
-                        ? ` · ${lead.contact.phoneNumber}`
+                      {lead.phone
+                        ? ` · ${lead.phone}`
                         : ""}
                     </p>
 
-                    {/* Data */}
+                    {/* DATA */}
                     {lead.createdAt && (
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        {formatDate(lead.createdAt)}
+                      <p className="mt-2 text-[11px] text-surface/50">
+                        {formatDate(
+                          lead.createdAt
+                        )}
                       </p>
                     )}
                   </div>
 
-                  {/* Estado do lead */}
-                  <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-slate-400">
+                  {/* ESTADO DO LEAD */}
+                  <span className="shrink-0 rounded-full border border-accent/25 bg-accent/10 px-3 py-1 text-[10px] font-semibold text-accent">
                     {lead.status ?? "—"}
                   </span>
                 </article>

@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -51,6 +50,10 @@ interface UpdateEvaluationStatusRequest {
   newStatus: EvaluationStatus;
 }
 
+// ==========================================
+// CONSTANTES
+// ==========================================
+
 const STATUS_OPTIONS: EvaluationStatus[] = [
   "Pending",
   "Completed",
@@ -71,22 +74,33 @@ const STATUS_LABELS: Record<
   Cancelled: "Cancelada",
 };
 
+/**
+ * Mantemos verde para avaliações concluídas
+ * e um tom neutro para as canceladas.
+ *
+ * As avaliações pendentes utilizam
+ * o cobre oficial da marca.
+ */
 const STATUS_STYLES: Record<
   EvaluationStatus,
   string
 > = {
   Pending:
-    "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    "border-accent/30 bg-accent/10 text-accent",
 
   Completed:
-    "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
 
   Cancelled:
-    "bg-white/5 text-slate-400 border-white/10",
+    "border-white/15 bg-white/5 text-surface/60",
 };
 
 const DEFAULT_STATUS_STYLE =
-  "bg-white/5 text-slate-400 border-white/10";
+  "border-white/15 bg-white/5 text-surface/60";
+
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
 
 function isEvaluationStatus(
   value: string
@@ -143,6 +157,14 @@ function formatDate(
   });
 }
 
+// ==========================================
+// COMPONENTE STATUS BADGE
+// ==========================================
+
+/**
+ * Apresenta o estado da avaliação
+ * através de uma etiqueta visual.
+ */
 function StatusBadge({
   status,
 }: StatusBadgeProps) {
@@ -163,8 +185,16 @@ function StatusBadge({
   );
 }
 
+// ==========================================
+// ADMIN EVALUATIONS
+// ==========================================
+
 export default function AdminEvaluations() {
   const { token } = useAuth();
+
+  // ========================================
+  // ESTADOS
+  // ========================================
 
   const [evaluations, setEvaluations] =
     useState<PropertyEvaluation[]>([]);
@@ -180,6 +210,10 @@ export default function AdminEvaluations() {
 
   const [updatingId, setUpdatingId] =
     useState<number | null>(null);
+
+  // ========================================
+  // CARREGAR AVALIAÇÕES
+  // ========================================
 
   const fetchEvaluations = useCallback(
     async (
@@ -256,15 +290,26 @@ export default function AdminEvaluations() {
     [token]
   );
 
-  useEffect(() => {
-    const controller = new AbortController();
+  // ========================================
+  // CARREGAMENTO INICIAL
+  // ========================================
 
-    void fetchEvaluations(controller.signal);
+  useEffect(() => {
+    const controller =
+      new AbortController();
+
+    void fetchEvaluations(
+      controller.signal
+    );
 
     return () => {
       controller.abort();
     };
   }, [fetchEvaluations]);
+
+  // ========================================
+  // ATUALIZAR ESTADO
+  // ========================================
 
   /**
    * Atualiza o estado de um pedido
@@ -331,6 +376,10 @@ export default function AdminEvaluations() {
     }
   };
 
+  // ========================================
+  // ELIMINAR AVALIAÇÃO
+  // ========================================
+
   /**
    * Elimina permanentemente um pedido
    * de avaliação após confirmação.
@@ -390,6 +439,10 @@ export default function AdminEvaluations() {
     }
   };
 
+  // ========================================
+  // FILTRAR AVALIAÇÕES
+  // ========================================
+
   const filteredEvaluations = useMemo<
     PropertyEvaluation[]
   >(() => {
@@ -402,6 +455,10 @@ export default function AdminEvaluations() {
         evaluation.status === activeFilter
     );
   }, [evaluations, activeFilter]);
+
+  // ========================================
+  // CONTAGEM POR ESTADO
+  // ========================================
 
   const counts = useMemo<
     Record<EvaluationStatus, number>
@@ -431,17 +488,25 @@ export default function AdminEvaluations() {
     );
   }, [evaluations]);
 
+  // ========================================
+  // SESSÃO INDISPONÍVEL
+  // ========================================
+
   if (!token) {
     return (
       <div
         role="alert"
-        className="rounded-xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="rounded-xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         É necessário iniciar sessão para
         consultar os pedidos de avaliação.
       </div>
     );
   }
+
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
 
   return (
     <div className="space-y-6">
@@ -455,7 +520,7 @@ export default function AdminEvaluations() {
           Avaliações de Imóvel
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-surface/65">
           {evaluations.length}{" "}
           {evaluations.length === 1
             ? "pedido de avaliação"
@@ -488,16 +553,16 @@ export default function AdminEvaluations() {
               aria-pressed={
                 activeFilter === status
               }
-              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
                 activeFilter === status
-                  ? "border-orange-500 bg-orange-500 text-white"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:border-white/30"
+                  ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
+                  : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
               }`}
             >
               {label}
 
               {status !== "Todos" && (
-                <span className="ml-1.5 opacity-70">
+                <span className="ml-1.5 opacity-75">
                   ({counts[status]})
                 </span>
               )}
@@ -513,7 +578,7 @@ export default function AdminEvaluations() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
         >
           {error}
         </div>
@@ -523,13 +588,14 @@ export default function AdminEvaluations() {
           LISTA DE AVALIAÇÕES
          ===================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
 
+        {/* CARREGAMENTO */}
         {loading ? (
           <div
             role="status"
             aria-label="A carregar avaliações"
-            className="space-y-2 p-6"
+            className="space-y-3 p-6"
           >
             {[1, 2, 3, 4].map((item) => (
               <div
@@ -539,24 +605,44 @@ export default function AdminEvaluations() {
             ))}
           </div>
         ) : filteredEvaluations.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            Nenhuma avaliação encontrada
-            para este filtro.
-          </p>
+
+          /* =================================
+              SEM AVALIAÇÕES
+             ================================= */
+
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-2xl text-accent">
+              ⌂
+            </div>
+
+            <p className="text-sm font-semibold text-white">
+              Nenhuma avaliação encontrada
+            </p>
+
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
+              Ainda não existem pedidos de avaliação
+              associados ao filtro selecionado.
+            </p>
+          </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-white/10">
 
             {filteredEvaluations.map((evaluation) => (
               <article
                 key={evaluation.evaluationId}
-                className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-start md:gap-6"
+                className="flex flex-col gap-3 px-6 py-5 transition-colors duration-300 hover:bg-white/5 md:flex-row md:items-start md:gap-6"
               >
-                {/* INFORMAÇÃO */}
+                {/* =================================
+                    INFORMAÇÃO DA AVALIAÇÃO
+                   ================================= */}
+
                 <div className="min-w-0 flex-1">
 
                   {/* NOME E ESTADO */}
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-medium text-white">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+
+                    <p className="truncate text-sm font-semibold text-white">
                       {evaluation.clientName}
                     </p>
 
@@ -566,12 +652,12 @@ export default function AdminEvaluations() {
                   </div>
 
                   {/* CONTACTO */}
-                  <p className="truncate text-xs text-slate-500">
+                  <p className="truncate text-xs text-surface/60">
                     {evaluation.clientContact ?? "—"}
                   </p>
 
                   {/* DADOS DO IMÓVEL */}
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-2 text-xs text-surface/75">
                     {[
                       evaluation.propertyType,
                       evaluation.typology,
@@ -586,14 +672,14 @@ export default function AdminEvaluations() {
 
                   {/* MORADA */}
                   {evaluation.address && (
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-surface/60">
                       📍 {evaluation.address}
                     </p>
                   )}
 
                   {/* PREFERÊNCIA DE VISITA */}
                   {evaluation.visitPreference && (
-                    <p className="mt-1 text-xs text-orange-400/80">
+                    <p className="mt-2 text-xs text-accent">
                       🗓 Visita preferida:{" "}
                       {evaluation.visitPreference}
                     </p>
@@ -601,7 +687,7 @@ export default function AdminEvaluations() {
 
                   {/* DATA DE CRIAÇÃO */}
                   {evaluation.createdAt && (
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-2 text-[11px] text-surface/50">
                       {formatDate(
                         evaluation.createdAt
                       )}
@@ -633,7 +719,7 @@ export default function AdminEvaluations() {
                     }}
                     disabled={updatingId !== null}
                     aria-label={`Alterar estado da avaliação de ${evaluation.clientName}`}
-                    className="rounded-lg border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-orange-500 focus:outline-none disabled:opacity-50"
+                    className="rounded-lg border border-white/15 bg-primary px-3 py-2 text-xs text-white transition-colors duration-300 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {!isEvaluationStatus(
                       evaluation.status
@@ -664,7 +750,7 @@ export default function AdminEvaluations() {
                       )
                     }
                     disabled={updatingId !== null}
-                    className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-400 transition-all hover:bg-red-500/20 disabled:opacity-50"
+                    className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400 transition-all duration-300 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {updatingId ===
                     evaluation.evaluationId

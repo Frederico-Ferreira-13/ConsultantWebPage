@@ -10,6 +10,10 @@ import type {
 import { useAuth } from "../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../config/api";
 
+// ==========================================
+// TIPOS E INTERFACES
+// ==========================================
+
 interface SectionProps {
   title: string;
   description?: string;
@@ -46,6 +50,10 @@ interface PasswordForm {
   confirmPassword: string;
 }
 
+// ==========================================
+// CONSTANTES
+// ==========================================
+
 const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 
 const EMPTY_FEEDBACK: FeedbackState = {
@@ -59,25 +67,42 @@ const EMPTY_PASSWORD: PasswordForm = {
   confirmPassword: "",
 };
 
+// ==========================================
+// COMPONENTE SECTION
+// ==========================================
+
+/**
+ * Componente reutilizável para apresentar
+ * as diferentes secções das definições.
+ *
+ * Segue a identidade visual oficial:
+ * - Fundo branco.
+ * - Bordas azul-escuro suaves.
+ * - Títulos em primary.
+ * - Descrições em primary com opacidade.
+ */
 function Section({
   title,
   description,
   children,
 }: SectionProps) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-100 px-6 py-4">
-        <h2 className="text-sm font-semibold text-slate-900">
+    <section className="overflow-hidden rounded-2xl border border-primary/10 bg-background shadow-sm transition-shadow duration-300 hover:shadow-md">
+
+      {/* CABEÇALHO DA SECÇÃO */}
+      <div className="border-b border-primary/10 bg-surface/20 px-6 py-5">
+        <h2 className="text-sm font-bold text-primary">
           {title}
         </h2>
 
         {description && (
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-1 text-xs leading-relaxed text-primary/60">
             {description}
           </p>
         )}
       </div>
 
+      {/* CONTEÚDO */}
       <div className="p-6">
         {children}
       </div>
@@ -85,6 +110,17 @@ function Section({
   );
 }
 
+// ==========================================
+// COMPONENTE FIELD
+// ==========================================
+
+/**
+ * Campo reutilizável para os formulários
+ * de dados pessoais e alteração de password.
+ *
+ * Os campos utilizam um fundo neutro
+ * e destaque cobre quando recebem foco.
+ */
 function Field({
   id,
   label,
@@ -98,13 +134,15 @@ function Field({
 }: FieldProps) {
   return (
     <div>
+      {/* LABEL */}
       <label
         htmlFor={id}
-        className="mb-1.5 block text-xs font-medium text-slate-700"
+        className="mb-2 block text-xs font-semibold text-primary/75"
       >
         {label}
       </label>
 
+      {/* INPUT */}
       <input
         id={id}
         type={type}
@@ -113,11 +151,12 @@ function Field({
         placeholder={placeholder}
         required={required}
         autoComplete={autoComplete}
-        className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 transition-colors focus:border-orange-400 focus:outline-none"
+        className="w-full rounded-xl border border-primary/15 bg-surface/20 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-all duration-300 focus:border-accent focus:bg-background focus:ring-2 focus:ring-accent/15 focus:outline-none"
       />
 
+      {/* TEXTO DE AJUDA */}
       {hint && (
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-2 text-xs text-primary/50">
           {hint}
         </p>
       )}
@@ -125,6 +164,17 @@ function Field({
   );
 }
 
+// ==========================================
+// COMPONENTE FEEDBACK
+// ==========================================
+
+/**
+ * Apresenta as mensagens de sucesso
+ * e erro devolvidas pelas operações.
+ *
+ * Mantém o verde para sucesso
+ * e o vermelho para erro.
+ */
 function Feedback({
   message,
   type,
@@ -133,21 +183,40 @@ function Feedback({
     return null;
   }
 
+  const isError = type === "error";
+
   return (
-    <p
-      role={type === "error" ? "alert" : "status"}
-      className={`mt-2 text-xs ${
-        type === "error"
-          ? "text-red-500"
-          : "text-emerald-600"
+    <div
+      role={isError ? "alert" : "status"}
+      className={`mt-3 flex items-start gap-2 rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+        isError
+          ? "border-red-200 bg-red-50 text-red-700"
+          : "border-emerald-200 bg-emerald-50 text-emerald-700"
       }`}
     >
-      {type === "success" ? "✓ " : "✕ "}
-      {message}
-    </p>
+      {/* ÍCONE */}
+      <span
+        className="shrink-0 font-bold"
+        aria-hidden="true"
+      >
+        {isError ? "✕" : "✓"}
+      </span>
+
+      {/* MENSAGEM */}
+      <span>{message}</span>
+    </div>
   );
 }
 
+// ==========================================
+// TRATAMENTO DE ERROS
+// ==========================================
+
+/**
+ * Extrai a mensagem de uma exceção
+ * e apresenta uma mensagem alternativa
+ * caso o erro seja desconhecido.
+ */
 function getErrorMessage(
   error: unknown,
   fallback: string
@@ -157,10 +226,30 @@ function getErrorMessage(
     : fallback;
 }
 
+// ==========================================
+// PÁGINA SETTINGS
+// ==========================================
+
+/**
+ * Página de definições do utilizador.
+ *
+ * Funcionalidades:
+ * - Selecionar fotografia de perfil.
+ * - Atualizar email.
+ * - Atualizar nome de utilizador.
+ * - Alterar password.
+ *
+ * A autenticação e as operações à API
+ * mantêm a implementação existente.
+ */
 export default function Settings() {
   const { user, token } = useAuth();
 
   const userId = user?.userId;
+
+  // ========================================
+  // DADOS DO PERFIL
+  // ========================================
 
   const [profileData, setProfileData] =
     useState<ProfileForm>({
@@ -176,6 +265,10 @@ export default function Settings() {
   const [profileLoading, setProfileLoading] =
     useState<boolean>(false);
 
+  // ========================================
+  // DADOS DA PASSWORD
+  // ========================================
+
   const [passwordData, setPasswordData] =
     useState<PasswordForm>({
       ...EMPTY_PASSWORD,
@@ -189,6 +282,10 @@ export default function Settings() {
   const [passwordLoading, setPasswordLoading] =
     useState<boolean>(false);
 
+  // ========================================
+  // FOTOGRAFIA DE PERFIL
+  // ========================================
+
   const [photoPreview, setPhotoPreview] =
     useState<string | null>(null);
 
@@ -197,12 +294,31 @@ export default function Settings() {
       ...EMPTY_FEEDBACK,
     });
 
+  // ========================================
+  // IDENTIFICAÇÃO DO UTILIZADOR
+  // ========================================
+
   const displayName =
     user?.userName || "Utilizador";
 
   const userInitial =
     displayName.charAt(0).toUpperCase();
 
+  // ========================================
+  // SELECIONAR FOTOGRAFIA
+  // ========================================
+
+  /**
+   * Valida a imagem selecionada.
+   *
+   * Regras:
+   * - O ficheiro deve ser uma imagem.
+   * - O tamanho máximo é 2 MB.
+   * - A imagem é convertida para Data URL.
+   *
+   * A imagem apenas é enviada ao servidor
+   * quando o perfil é guardado.
+   */
   const handlePhotoChange = (
     event: ChangeEvent<HTMLInputElement>
   ): void => {
@@ -216,6 +332,10 @@ export default function Settings() {
       ...EMPTY_FEEDBACK,
     });
 
+    // ======================================
+    // VALIDAR FORMATO
+    // ======================================
+
     if (!file.type.startsWith("image/")) {
       setPhotoFeedback({
         message:
@@ -227,6 +347,10 @@ export default function Settings() {
       return;
     }
 
+    // ======================================
+    // VALIDAR TAMANHO
+    // ======================================
+
     if (file.size > MAX_PHOTO_SIZE) {
       setPhotoFeedback({
         message:
@@ -237,6 +361,10 @@ export default function Settings() {
       event.target.value = "";
       return;
     }
+
+    // ======================================
+    // LER FICHEIRO
+    // ======================================
 
     const reader = new FileReader();
 
@@ -273,10 +401,27 @@ export default function Settings() {
     reader.readAsDataURL(file);
   };
 
+  // ========================================
+  // GUARDAR DADOS PESSOAIS
+  // ========================================
+
+  /**
+   * Atualiza os dados do utilizador.
+   *
+   * Endpoint:
+   * PUT /users/{userId}
+   *
+   * Mantemos o contrato de dados
+   * utilizado pelo componente original.
+   */
   const handleProfileSave = async (
     event: FormEvent<HTMLFormElement>
   ): Promise<void> => {
     event.preventDefault();
+
+    // ======================================
+    // VALIDAR AUTENTICAÇÃO
+    // ======================================
 
     if (userId == null || !token) {
       setProfileFeedback({
@@ -292,9 +437,19 @@ export default function Settings() {
       return;
     }
 
-    const email = profileData.email.trim();
+    // ======================================
+    // NORMALIZAR DADOS
+    // ======================================
+
+    const email =
+      profileData.email.trim();
+
     const userName =
       profileData.userName.trim();
+
+    // ======================================
+    // VALIDAR CAMPOS
+    // ======================================
 
     if (!email || !userName) {
       setProfileFeedback({
@@ -307,21 +462,26 @@ export default function Settings() {
     }
 
     setProfileLoading(true);
+
     setProfileFeedback({
       ...EMPTY_FEEDBACK,
     });
 
     try {
+      // ====================================
+      // ATUALIZAR PERFIL NA API
+      // ====================================
+
       const response = await fetch(
         `${API_BASE}/users/${userId}`,
         {
           method: "PUT",
+
           headers: {
-            "Content-Type":
-              "application/json",
-            Authorization:
-              `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
+
           body: JSON.stringify({
             userName,
             email,
@@ -335,6 +495,10 @@ export default function Settings() {
         }
       );
 
+      // ====================================
+      // VERIFICAR RESPOSTA
+      // ====================================
+
       if (!response.ok) {
         const errorText =
           await response.text();
@@ -344,6 +508,10 @@ export default function Settings() {
             "Não foi possível atualizar o perfil."
         );
       }
+
+      // ====================================
+      // ATUALIZAR ESTADO LOCAL
+      // ====================================
 
       setProfileData({
         userName,
@@ -377,10 +545,29 @@ export default function Settings() {
     }
   };
 
+  // ========================================
+  // ALTERAR PASSWORD
+  // ========================================
+
+  /**
+   * Atualiza a password do utilizador.
+   *
+   * Endpoint:
+   * PATCH /users/{userId}/password
+   *
+   * Valida:
+   * - Password atual.
+   * - Confirmação da nova password.
+   * - Comprimento mínimo de 8 caracteres.
+   */
   const handlePasswordSave = async (
     event: FormEvent<HTMLFormElement>
   ): Promise<void> => {
     event.preventDefault();
+
+    // ======================================
+    // VALIDAR AUTENTICAÇÃO
+    // ======================================
 
     if (userId == null || !token) {
       setPasswordFeedback({
@@ -400,6 +587,10 @@ export default function Settings() {
       ...EMPTY_FEEDBACK,
     });
 
+    // ======================================
+    // VALIDAR PASSWORD ATUAL
+    // ======================================
+
     if (!passwordData.oldPassword) {
       setPasswordFeedback({
         message:
@@ -409,6 +600,10 @@ export default function Settings() {
 
       return;
     }
+
+    // ======================================
+    // VALIDAR CONFIRMAÇÃO
+    // ======================================
 
     if (
       passwordData.newPassword !==
@@ -422,6 +617,10 @@ export default function Settings() {
 
       return;
     }
+
+    // ======================================
+    // VALIDAR COMPRIMENTO
+    // ======================================
 
     if (
       passwordData.newPassword.length < 8
@@ -438,16 +637,20 @@ export default function Settings() {
     setPasswordLoading(true);
 
     try {
+      // ====================================
+      // ENVIAR PEDIDO À API
+      // ====================================
+
       const response = await fetch(
         `${API_BASE}/users/${userId}/password`,
         {
           method: "PATCH",
+
           headers: {
-            "Content-Type":
-              "application/json",
-            Authorization:
-              `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
+
           body: JSON.stringify({
             oldPassword:
               passwordData.oldPassword,
@@ -456,6 +659,10 @@ export default function Settings() {
           }),
         }
       );
+
+      // ====================================
+      // VERIFICAR RESPOSTA
+      // ====================================
 
       if (!response.ok) {
         const errorText =
@@ -466,6 +673,10 @@ export default function Settings() {
             "Não foi possível alterar a password."
         );
       }
+
+      // ====================================
+      // CONFIRMAR SUCESSO
+      // ====================================
 
       setPasswordFeedback({
         message:
@@ -494,11 +705,15 @@ export default function Settings() {
     }
   };
 
+  // ========================================
+  // SESSÃO INDISPONÍVEL
+  // ========================================
+
   if (userId == null || !token) {
     return (
       <div
         role="alert"
-        className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600"
+        className="max-w-2xl rounded-2xl border border-primary/10 bg-background p-6 text-sm text-primary/70 shadow-sm"
       >
         É necessário iniciar sessão para
         gerir as definições da sua conta.
@@ -506,33 +721,53 @@ export default function Settings() {
     );
   }
 
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
+
   return (
     <div className="max-w-2xl space-y-6">
 
-      {/* CABEÇALHO */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900">
+      {/* =====================================
+          CABEÇALHO DA PÁGINA
+         ===================================== */}
+
+      <header className="mb-8">
+
+        {/* IDENTIFICAÇÃO */}
+        <span className="mb-3 inline-block text-xs font-bold tracking-widest text-accent uppercase">
+          A minha conta
+        </span>
+
+        {/* TÍTULO */}
+        <h1 className="text-3xl font-black tracking-tight text-primary">
           Definições
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
-          Gira os seus dados pessoais
-          e credenciais de acesso.
+        {/* DESCRIÇÃO */}
+        <p className="mt-2 text-sm leading-relaxed text-primary/60">
+          Gira os seus dados pessoais,
+          a fotografia de perfil e as
+          credenciais de acesso.
         </p>
-      </div>
+      </header>
 
       {/* =====================================
-          FOTO DE PERFIL
+          FOTOGRAFIA DE PERFIL
          ===================================== */}
 
       <Section
         title="Foto de perfil"
-        description="Imagem visível no seu perfil. Máximo 2 MB."
+        description="Personalize a imagem associada à sua conta. Tamanho máximo de 2 MB."
       >
-        <div className="flex items-center gap-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
 
-          {/* PRÉ-VISUALIZAÇÃO */}
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+          {/* =================================
+              PRÉ-VISUALIZAÇÃO
+             ================================= */}
+
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-accent/25 bg-accent/10 shadow-sm">
+
             {photoPreview ? (
               <img
                 src={photoPreview}
@@ -540,31 +775,64 @@ export default function Settings() {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="text-2xl font-black text-slate-400">
+              <span className="text-3xl font-black text-accent">
                 {userInitial}
               </span>
             )}
           </div>
 
-          {/* SELECIONAR IMAGEM */}
-          <div>
+          {/* =================================
+              SELECIONAR IMAGEM
+             ================================= */}
+
+          <div className="space-y-2">
+
+            {/* BOTÃO DE SELEÇÃO */}
             <label
               htmlFor="profile-photo"
-              className="inline-block cursor-pointer rounded-lg border border-slate-200 bg-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-5 py-2.5 text-xs font-semibold text-accent transition-all duration-300 hover:border-accent hover:bg-accent hover:text-white"
             >
+              {/* ÍCONE */}
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.5"
+                  d="M3 7h4l2-3h6l2 3h4v12H3V7z"
+                />
+
+                <circle
+                  cx="12"
+                  cy="13"
+                  r="3"
+                  strokeWidth="1.5"
+                />
+              </svg>
+
               Escolher imagem
             </label>
 
+            {/* INPUT DE FICHEIRO */}
             <input
               id="profile-photo"
               type="file"
               accept="image/*"
               className="sr-only"
-              onChange={
-                handlePhotoChange
-              }
+              onChange={handlePhotoChange}
             />
 
+            {/* INFORMAÇÃO */}
+            <p className="text-xs text-primary/50">
+              Formato de imagem, até 2 MB.
+            </p>
+
+            {/* FEEDBACK */}
             <Feedback
               {...photoFeedback}
             />
@@ -578,14 +846,18 @@ export default function Settings() {
 
       <Section
         title="Dados pessoais"
-        description="Atualize o seu email e nome de utilizador."
+        description="Atualize o email e o nome de utilizador associados à sua conta."
       >
         <form
           onSubmit={(event) =>
             void handleProfileSave(event)
           }
-          className="space-y-4"
+          className="space-y-5"
         >
+          {/* =================================
+              EMAIL
+             ================================= */}
+
           <Field
             id="settings-email"
             label="Email"
@@ -597,47 +869,71 @@ export default function Settings() {
               setProfileData(
                 (current) => ({
                   ...current,
-                  email:
-                    event.target.value,
+                  email: event.target.value,
                 })
               )
             }
             placeholder="o-seu@email.pt"
           />
 
+          {/* =================================
+              NOME DE UTILIZADOR
+             ================================= */}
+
           <Field
             id="settings-username"
             label="Nome de utilizador"
             required
             autoComplete="username"
-            value={
-              profileData.userName
-            }
+            value={profileData.userName}
             onChange={(event) =>
               setProfileData(
                 (current) => ({
                   ...current,
-                  userName:
-                    event.target.value,
+                  userName: event.target.value,
                 })
               )
             }
-            placeholder="username"
+            placeholder="Nome de utilizador"
           />
 
+          {/* FEEDBACK */}
           <Feedback
             {...profileFeedback}
           />
 
-          <button
-            type="submit"
-            disabled={profileLoading}
-            className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:opacity-50"
-          >
-            {profileLoading
-              ? "A guardar..."
-              : "Guardar alterações"}
-          </button>
+          {/* =================================
+              GUARDAR ALTERAÇÕES
+             ================================= */}
+
+          <div className="flex justify-end border-t border-primary/10 pt-5">
+
+            <button
+              type="submit"
+              disabled={profileLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:bg-primary hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {/* ÍCONE */}
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.5"
+                  d="M5 4h12l3 3v13H4V4h1zm3 0v6h8V4M8 20v-7h8v7"
+                />
+              </svg>
+
+              {profileLoading
+                ? "A guardar..."
+                : "Guardar alterações"}
+            </button>
+          </div>
         </form>
       </Section>
 
@@ -647,17 +943,18 @@ export default function Settings() {
 
       <Section
         title="Alterar password"
-        description="Escolha uma password segura com pelo menos 8 caracteres."
+        description="Proteja a sua conta com uma password segura de pelo menos 8 caracteres."
       >
         <form
           onSubmit={(event) =>
-            void handlePasswordSave(
-              event
-            )
+            void handlePasswordSave(event)
           }
-          className="space-y-4"
+          className="space-y-5"
         >
-          {/* PASSWORD ATUAL */}
+          {/* =================================
+              PASSWORD ATUAL
+             ================================= */}
+
           <Field
             id="settings-old-password"
             label="Password atual"
@@ -671,15 +968,17 @@ export default function Settings() {
               setPasswordData(
                 (current) => ({
                   ...current,
-                  oldPassword:
-                    event.target.value,
+                  oldPassword: event.target.value,
                 })
               )
             }
             placeholder="••••••••"
           />
 
-          {/* NOVA PASSWORD */}
+          {/* =================================
+              NOVA PASSWORD
+             ================================= */}
+
           <Field
             id="settings-new-password"
             label="Nova password"
@@ -693,16 +992,18 @@ export default function Settings() {
               setPasswordData(
                 (current) => ({
                   ...current,
-                  newPassword:
-                    event.target.value,
+                  newPassword: event.target.value,
                 })
               )
             }
             placeholder="••••••••"
-            hint="Mínimo de 8 caracteres."
+            hint="A nova password deve ter pelo menos 8 caracteres."
           />
 
-          {/* CONFIRMAÇÃO */}
+          {/* =================================
+              CONFIRMAÇÃO DA PASSWORD
+             ================================= */}
+
           <Field
             id="settings-confirm-password"
             label="Confirmar nova password"
@@ -716,29 +1017,104 @@ export default function Settings() {
               setPasswordData(
                 (current) => ({
                   ...current,
-                  confirmPassword:
-                    event.target.value,
+                  confirmPassword: event.target.value,
                 })
               )
             }
             placeholder="••••••••"
           />
 
+          {/* FEEDBACK */}
           <Feedback
             {...passwordFeedback}
           />
 
-          <button
-            type="submit"
-            disabled={passwordLoading}
-            className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:opacity-50"
-          >
-            {passwordLoading
-              ? "A alterar..."
-              : "Alterar password"}
-          </button>
+          {/* =================================
+              ALTERAR PASSWORD
+             ================================= */}
+
+          <div className="flex justify-end border-t border-primary/10 pt-5">
+
+            <button
+              type="submit"
+              disabled={passwordLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-300 hover:bg-primary hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {/* ÍCONE */}
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <rect
+                  x="5"
+                  y="10"
+                  width="14"
+                  height="11"
+                  rx="2"
+                  strokeWidth="1.5"
+                />
+
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="1.5"
+                  d="M8 10V7a4 4 0 118 0v3"
+                />
+              </svg>
+
+              {passwordLoading
+                ? "A alterar..."
+                : "Alterar password"}
+            </button>
+          </div>
         </form>
       </Section>
+
+      {/* =====================================
+          NOTA DE SEGURANÇA
+         ===================================== */}
+
+      <div className="flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent/5 p-5">
+
+        {/* ÍCONE */}
+        <svg
+          className="mt-0.5 h-5 w-5 shrink-0 text-accent"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+            d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"
+          />
+
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+            d="M9 12l2 2 4-4"
+          />
+        </svg>
+
+        {/* TEXTO */}
+        <div>
+          <p className="text-xs font-semibold text-primary">
+            Segurança da sua conta
+          </p>
+
+          <p className="mt-1 text-xs leading-relaxed text-primary/60">
+            Recomendamos que utilize uma password
+            única e que não partilhe as suas
+            credenciais de acesso com terceiros.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

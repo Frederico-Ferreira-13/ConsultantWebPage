@@ -1,8 +1,11 @@
-
 import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { API_BASE_URL as API_BASE } from "../../config/api";
+
+// ==========================================
+// CONSTANTES
+// ==========================================
 
 const PROPERTY_TYPES = [
   "Apartamento",
@@ -37,6 +40,10 @@ const TIME_SLOTS = [
   "16:00",
   "17:00",
 ] as const;
+
+// ==========================================
+// TIPOS
+// ==========================================
 
 type PropertyType = (typeof PROPERTY_TYPES)[number];
 type Typology = (typeof TYPOLOGIES)[number];
@@ -78,8 +85,13 @@ interface PropertyEvaluationRequest {
   condition: string;
 }
 
+// ==========================================
+// VALORES DEMONSTRATIVOS
+// ==========================================
+
 /**
  * Estes valores são exemplos internos.
+ *
  * Não resultam de transações verificadas
  * nem de um serviço de avaliação imobiliária.
  */
@@ -133,6 +145,10 @@ const PRICE_RANGES: Record<
   },
 };
 
+/**
+ * Multiplicador aplicado de acordo
+ * com o estado de conservação.
+ */
 const CONDITION_MULTIPLIER: Record<
   PropertyCondition,
   number
@@ -144,6 +160,10 @@ const CONDITION_MULTIPLIER: Record<
 };
 
 const CONSULTANT_ID = 1;
+
+// ==========================================
+// FORMULÁRIO INICIAL
+// ==========================================
 
 const INITIAL_FORM: MarketStudyForm = {
   type: "",
@@ -159,6 +179,14 @@ const INITIAL_FORM: MarketStudyForm = {
   selectedTime: null,
 };
 
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
+
+/**
+ * Formata o valor recebido
+ * em euros e português de Portugal.
+ */
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("pt-PT", {
     style: "currency",
@@ -167,6 +195,10 @@ function formatPrice(value: number): string {
   }).format(Math.round(value));
 }
 
+/**
+ * Obtém a abreviatura portuguesa
+ * do dia da semana.
+ */
 function getDayName(date: Date): string {
   const days = [
     "Dom",
@@ -183,13 +215,11 @@ function getDayName(date: Date): string {
 
 /**
  * Obtém os próximos dias úteis.
- * Exclui sábados e domingos.
  *
- * Nota: ainda não considera feriados.
+ * Exclui sábados e domingos.
+ * Ainda não considera feriados.
  */
-function getNextDays(
-  count: number
-): Date[] {
+function getNextDays(count: number): Date[] {
   const result: Date[] = [];
 
   const today = new Date();
@@ -219,6 +249,10 @@ function getNextDays(
   return result;
 }
 
+/**
+ * Formata a data e a hora escolhidas
+ * para a reunião com o consultor.
+ */
 function formatVisitDate(
   date: Date,
   time: string
@@ -231,6 +265,17 @@ function formatVisitDate(
   );
 }
 
+/**
+ * Calcula uma estimativa demonstrativa.
+ *
+ * O cálculo considera:
+ * - Tipo de imóvel.
+ * - Tipologia.
+ * - Área.
+ * - Estado de conservação.
+ *
+ * Os preços são apenas ilustrativos.
+ */
 function calculateEstimate(
   form: MarketStudyForm
 ): MarketEstimate | null {
@@ -276,7 +321,16 @@ function calculateEstimate(
   };
 }
 
+// ==========================================
+// COMPONENTE PRINCIPAL
+// ==========================================
+
 export default function MarketStudy() {
+
+  // ========================================
+  // ESTADOS
+  // ========================================
+
   const [step, setStep] =
     useState<StudyStep>(1);
 
@@ -297,10 +351,19 @@ export default function MarketStudy() {
   const [estimate, setEstimate] =
     useState<MarketEstimate | null>(null);
 
-  // Evita regenerar os dias a cada render.
+  /**
+   * Guarda os próximos seis dias úteis.
+   *
+   * Evita regenerar os dias
+   * a cada renderização.
+   */
   const [days] = useState<Date[]>(() =>
     getNextDays(6)
   );
+
+  // ========================================
+  // VALIDAÇÃO DO IMÓVEL
+  // ========================================
 
   const propertyDataValid =
     Boolean(
@@ -314,6 +377,10 @@ export default function MarketStudy() {
     Number(form.area) >= 10 &&
     Number(form.area) <= 2000;
 
+  // ========================================
+  // VALIDAÇÃO DA DATA
+  // ========================================
+
   const selectedDayValid =
     form.selectedDay !== null &&
     days.some(
@@ -321,6 +388,10 @@ export default function MarketStudy() {
         day.toDateString() ===
         form.selectedDay?.toDateString()
     );
+
+  // ========================================
+  // VALIDAÇÃO DO ENVIO
+  // ========================================
 
   const canSubmit =
     Boolean(
@@ -331,6 +402,10 @@ export default function MarketStudy() {
     selectedDayValid &&
     !submitting;
 
+  // ========================================
+  // ATUALIZAR FORMULÁRIO
+  // ========================================
+
   function updateForm(
     changes: Partial<MarketStudyForm>
   ): void {
@@ -340,6 +415,14 @@ export default function MarketStudy() {
     }));
   }
 
+  // ========================================
+  // PRIMEIRA ETAPA
+  // ========================================
+
+  /**
+   * Valida as características
+   * e calcula a estimativa.
+   */
   function handleStep1(
     event: FormEvent<HTMLFormElement>
   ): void {
@@ -361,6 +444,18 @@ export default function MarketStudy() {
     setStep(2);
   }
 
+  // ========================================
+  // ENVIAR PEDIDO À API
+  // ========================================
+
+  /**
+   * Envia o pedido de avaliação
+   * imobiliária para o Backend.
+   *
+   * A data e a hora preferidas
+   * são incluídas no contacto
+   * para preservar o contrato atual.
+   */
   async function handleSubmit(): Promise<void> {
     if (
       !canSubmit ||
@@ -387,18 +482,18 @@ export default function MarketStudy() {
       /**
        * Mantemos o contrato atual da API.
        *
-       * A data preferida é enviada juntamente
-       * com o contacto, como no código anterior.
-       *
        * Posteriormente deverá existir
-       * um campo próprio no DTO.
+       * um campo próprio para a data
+       * preferida no DTO.
        */
       const request: PropertyEvaluationRequest = {
         consultantId: CONSULTANT_ID,
         userId: null,
         clientName: form.name.trim(),
+
         clientContact:
           `${clientContact} — Visita preferida: ${visitInfo}`,
+
         propertyType: form.type,
         address: form.zone.trim(),
         typology: form.typology,
@@ -410,9 +505,11 @@ export default function MarketStudy() {
         `${API_BASE}/PropertyEvaluation`,
         {
           method: "POST",
+
           headers: {
             "Content-Type": "application/json",
           },
+
           body: JSON.stringify(request),
         }
       );
@@ -444,26 +541,41 @@ export default function MarketStudy() {
     }
   }
 
+  // ==========================================
+  // RENDERIZAÇÃO
+  // ==========================================
+
   return (
-    <div className="min-h-screen bg-slate-950 px-6 pt-24 pb-24 text-white">
+    <div className="min-h-screen bg-background px-6 pt-16 pb-24 text-primary">
       <div className="mx-auto max-w-3xl">
 
-        {/* CABEÇALHO */}
+        {/* =====================================
+            CABEÇALHO
+           ===================================== */}
+
         <div className="mb-10 space-y-3 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold tracking-widest text-orange-400 uppercase">
+
+          {/* IDENTIFICAÇÃO */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-4 py-2 text-xs font-semibold tracking-widest text-accent uppercase">
             📊 Estudo de Mercado
           </div>
 
-          <h1 className="text-3xl font-black md:text-4xl">
+          {/* TÍTULO */}
+          <h1 className="text-3xl font-black text-primary md:text-4xl">
             Quanto vale o seu imóvel?
           </h1>
 
-          <p className="mx-auto max-w-xl text-sm leading-relaxed text-slate-400">
+          {/* DESCRIÇÃO */}
+          <p className="mx-auto max-w-xl text-sm leading-relaxed text-primary/65">
             Explore uma simulação de valor
             e solicite uma reunião com o
             consultor para uma avaliação
             imobiliária personalizada.
           </p>
+
+          {/* =================================
+              INDICADOR DE ETAPAS
+             ================================= */}
 
           <div className="flex items-center justify-center gap-4 pt-2">
             {([1, 2] as const).map(
@@ -472,11 +584,12 @@ export default function MarketStudy() {
                   key={currentStep}
                   className="flex items-center gap-2"
                 >
+                  {/* NÚMERO DA ETAPA */}
                   <div
                     className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all ${
                       step >= currentStep
-                        ? "bg-orange-500 text-white"
-                        : "bg-white/10 text-slate-500"
+                        ? "bg-accent text-white"
+                        : "bg-surface/60 text-primary/55"
                     }`}
                   >
                     {step > currentStep
@@ -484,11 +597,12 @@ export default function MarketStudy() {
                       : currentStep}
                   </div>
 
+                  {/* DESCRIÇÃO DA ETAPA */}
                   <span
                     className={`text-xs ${
                       step >= currentStep
-                        ? "text-white"
-                        : "text-slate-600"
+                        ? "text-primary"
+                        : "text-primary/40"
                     }`}
                   >
                     {currentStep === 1
@@ -496,8 +610,9 @@ export default function MarketStudy() {
                       : "Estimativa + Reunião"}
                   </span>
 
+                  {/* SEPARADOR */}
                   {currentStep < 2 && (
-                    <div className="h-px w-8 bg-white/10" />
+                    <div className="h-px w-8 bg-surface/60" />
                   )}
                 </div>
               )
@@ -514,14 +629,19 @@ export default function MarketStudy() {
             onSubmit={handleStep1}
             className="space-y-6"
           >
-            <div className="space-y-5 rounded-2xl border border-white/10 bg-slate-900 p-6">
-              <p className="text-sm font-semibold text-white">
+            <div className="space-y-5 rounded-2xl border border-primary/10 bg-background p-6 shadow-sm">
+
+              {/* TÍTULO */}
+              <p className="text-sm font-semibold text-primary">
                 Características do imóvel
               </p>
 
-              {/* TIPO */}
+              {/* =================================
+                  TIPO DE IMÓVEL
+                 ================================= */}
+
               <div>
-                <p className="mb-2 text-xs text-slate-400">
+                <p className="mb-2 text-xs text-primary/65">
                   Tipo de imóvel *
                 </p>
 
@@ -538,8 +658,8 @@ export default function MarketStudy() {
                       }
                       className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
                         form.type === type
-                          ? "border-orange-500 bg-orange-500 text-white"
-                          : "border-white/10 bg-white/5 text-slate-300 hover:border-white/30"
+                          ? "border-accent bg-accent text-white"
+                          : "border-primary/10 bg-surface/30 text-primary/75 hover:border-accent/45"
                       }`}
                     >
                       {type}
@@ -548,10 +668,15 @@ export default function MarketStudy() {
                 </div>
               </div>
 
-              {/* TIPOLOGIA E ESTADO */}
+              {/* =================================
+                  TIPOLOGIA E ESTADO
+                 ================================= */}
+
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+                {/* TIPOLOGIA */}
                 <div>
-                  <p className="mb-2 text-xs text-slate-400">
+                  <p className="mb-2 text-xs text-primary/65">
                     Tipologia *
                   </p>
 
@@ -566,13 +691,12 @@ export default function MarketStudy() {
                           })
                         }
                         aria-pressed={
-                          form.typology ===
-                          typology
+                          form.typology === typology
                         }
                         className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
                           form.typology === typology
-                            ? "border-orange-500 bg-orange-500 text-white"
-                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/30"
+                            ? "border-accent bg-accent text-white"
+                            : "border-primary/10 bg-surface/30 text-primary/75 hover:border-accent/45"
                         }`}
                       >
                         {typology}
@@ -581,46 +705,49 @@ export default function MarketStudy() {
                   </div>
                 </div>
 
+                {/* ESTADO DE CONSERVAÇÃO */}
                 <div>
-                  <p className="mb-2 text-xs text-slate-400">
+                  <p className="mb-2 text-xs text-primary/65">
                     Estado de conservação *
                   </p>
 
                   <div className="flex flex-wrap gap-2">
-                    {CONDITIONS.map(
-                      (condition) => (
-                        <button
-                          key={condition}
-                          type="button"
-                          onClick={() =>
-                            updateForm({
-                              condition,
-                            })
-                          }
-                          aria-pressed={
-                            form.condition ===
-                            condition
-                          }
-                          className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
-                            form.condition === condition
-                              ? "border-orange-500 bg-orange-500 text-white"
-                              : "border-white/10 bg-white/5 text-slate-300 hover:border-white/30"
-                          }`}
-                        >
-                          {condition}
-                        </button>
-                      )
-                    )}
+                    {CONDITIONS.map((condition) => (
+                      <button
+                        key={condition}
+                        type="button"
+                        onClick={() =>
+                          updateForm({
+                            condition,
+                          })
+                        }
+                        aria-pressed={
+                          form.condition === condition
+                        }
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+                          form.condition === condition
+                            ? "border-accent bg-accent text-white"
+                            : "border-primary/10 bg-surface/30 text-primary/75 hover:border-accent/45"
+                        }`}
+                      >
+                        {condition}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* ÁREA E LOCALIZAÇÃO */}
+              {/* =================================
+                  ÁREA E LOCALIZAÇÃO
+                 ================================= */}
+
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+                {/* ÁREA */}
                 <div>
                   <label
                     htmlFor="study-area"
-                    className="mb-2 block text-xs text-slate-400"
+                    className="mb-2 block text-xs text-primary/65"
                   >
                     Área útil aproximada (m²) *
                   </label>
@@ -639,14 +766,15 @@ export default function MarketStudy() {
                         area: event.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-primary/10 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none"
                   />
                 </div>
 
+                {/* LOCALIZAÇÃO */}
                 <div>
                   <label
                     htmlFor="study-zone"
-                    className="mb-2 block text-xs text-slate-400"
+                    className="mb-2 block text-xs text-primary/65"
                   >
                     Zona / Localização *
                   </label>
@@ -662,16 +790,19 @@ export default function MarketStudy() {
                         zone: event.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-primary/10 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none"
                   />
                 </div>
               </div>
 
-              {/* NOTAS */}
+              {/* =================================
+                  INFORMAÇÃO ADICIONAL
+                 ================================= */}
+
               <div>
                 <label
                   htmlFor="study-notes"
-                  className="mb-2 block text-xs text-slate-400"
+                  className="mb-2 block text-xs text-primary/65"
                 >
                   Informação adicional (opcional)
                 </label>
@@ -686,20 +817,25 @@ export default function MarketStudy() {
                       notes: event.target.value,
                     })
                   }
-                  className="w-full resize-none rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                  className="w-full resize-none rounded-xl border border-primary/10 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none"
                 />
               </div>
             </div>
 
+            {/* =================================
+                CALCULAR ESTIMATIVA
+               ================================= */}
+
             <button
               type="submit"
               disabled={!propertyDataValid}
-              className="w-full rounded-2xl bg-orange-500 py-4 text-lg font-bold text-white transition-all hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="w-full rounded-2xl bg-accent py-4 text-lg font-bold text-white shadow-sm transition-all duration-300 hover:bg-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
               Ver simulação de valor →
             </button>
 
-            <p className="text-center text-xs text-slate-500">
+            {/* AVISO */}
+            <p className="text-center text-xs text-primary/55">
               Simulação demonstrativa com
               valores pré-definidos. Não constitui
               uma avaliação de mercado.
@@ -716,69 +852,78 @@ export default function MarketStudy() {
           estimate !== null && (
             <div className="space-y-6">
 
-              {/* ESTIMATIVA */}
-              <div className="rounded-2xl border border-orange-500/30 bg-slate-900 p-6">
+              {/* =================================
+                  RESULTADO DA ESTIMATIVA
+                 ================================= */}
+
+              <div className="rounded-2xl border border-accent/30 bg-background p-6 shadow-sm">
+
+                {/* CABEÇALHO */}
                 <div className="mb-6 flex items-start justify-between gap-3">
                   <div>
-                    <p className="mb-1 text-xs font-semibold tracking-wider text-orange-400 uppercase">
+                    <p className="mb-1 text-xs font-semibold tracking-wider text-accent uppercase">
                       Simulação de valor
                     </p>
 
-                    <p className="text-sm text-slate-400">
+                    <p className="text-sm text-primary/65">
                       {form.type} ·{" "}
                       {form.typology} ·{" "}
                       {form.zone}
                     </p>
                   </div>
 
-                  <span className="rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-400">
+                  <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent">
                     Ilustrativo
                   </span>
                 </div>
 
-                {/* INTERVALO DE PREÇOS */}
+                {/* =================================
+                    INTERVALO DE PREÇOS
+                   ================================= */}
+
                 <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-4">
+
+                  {/* VALOR MÍNIMO */}
                   <div className="text-center">
-                    <p className="mb-1 text-xs text-slate-500">
+                    <p className="mb-1 text-xs text-primary/55">
                       Mínimo
                     </p>
 
-                    <p className="text-sm font-bold text-slate-300 sm:text-lg">
-                      {formatPrice(
-                        estimate.low
-                      )}
+                    <p className="text-sm font-bold text-primary/75 sm:text-lg">
+                      {formatPrice(estimate.low)}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 px-1 py-3 text-center">
-                    <p className="mb-1 text-xs text-orange-400">
+                  {/* VALOR CENTRAL */}
+                  <div className="rounded-xl border border-accent/20 bg-accent/10 px-1 py-3 text-center">
+                    <p className="mb-1 text-xs text-accent">
                       Valor central
                     </p>
 
-                    <p className="text-lg font-black text-orange-400 sm:text-2xl">
-                      {formatPrice(
-                        estimate.mid
-                      )}
+                    <p className="text-lg font-black text-accent sm:text-2xl">
+                      {formatPrice(estimate.mid)}
                     </p>
                   </div>
 
+                  {/* VALOR MÁXIMO */}
                   <div className="text-center">
-                    <p className="mb-1 text-xs text-slate-500">
+                    <p className="mb-1 text-xs text-primary/55">
                       Máximo
                     </p>
 
-                    <p className="text-sm font-bold text-slate-300 sm:text-lg">
-                      {formatPrice(
-                        estimate.high
-                      )}
+                    <p className="text-sm font-bold text-primary/75 sm:text-lg">
+                      {formatPrice(estimate.high)}
                     </p>
                   </div>
                 </div>
 
-                {/* BARRA VISUAL */}
-                <div className="relative mb-2 h-3 rounded-full bg-white/10">
+                {/* =================================
+                    BARRA VISUAL DA ESTIMATIVA
+                   ================================= */}
+
+                <div className="relative mb-2 h-3 rounded-full bg-surface/60">
                   <div
-                    className="absolute top-0 h-full rounded-full bg-linear-to-r from-orange-600 to-orange-400"
+                    className="absolute top-0 h-full rounded-full bg-linear-to-r from-accent/60 to-accent"
                     style={{
                       left: "10%",
                       right: "10%",
@@ -786,19 +931,20 @@ export default function MarketStudy() {
                   />
 
                   <div
-                    className="absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-white bg-orange-400"
+                    className="absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-background bg-accent"
                     style={{
                       left: "48%",
                     }}
                   />
                 </div>
 
-                <p className="text-center text-xs text-slate-500">
+                <p className="text-center text-xs text-primary/55">
                   Intervalo ilustrativo calculado
                   com base nos parâmetros selecionados.
                 </p>
 
-                <div className="mt-4 flex items-start gap-2 border-t border-white/5 pt-4 text-xs text-slate-500">
+                {/* AVISO */}
+                <div className="mt-4 flex items-start gap-2 border-t border-primary/10 pt-4 text-xs text-primary/55">
                   <span>⚠️</span>
 
                   <span>
@@ -812,9 +958,13 @@ export default function MarketStudy() {
                 </div>
               </div>
 
-              {/* EXEMPLOS ILUSTRATIVOS */}
-              <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-5">
-                <p className="mb-3 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+              {/* =================================
+                  EXEMPLOS COMPARATIVOS
+                 ================================= */}
+
+              <div className="rounded-2xl border border-primary/10 bg-surface/35 p-5">
+
+                <p className="mb-3 text-xs font-semibold tracking-wider text-primary/55 uppercase">
                   Exemplos comparativos simulados
                 </p>
 
@@ -823,74 +973,74 @@ export default function MarketStudy() {
                     {
                       desc:
                         `${form.type} ${form.typology} em bom estado`,
-                      price:
-                        estimate.mid * 0.94,
+                      price: estimate.mid * 0.94,
                     },
                     {
                       desc:
                         `${form.type} ${form.typology} renovado`,
-                      price:
-                        estimate.mid * 1.08,
+                      price: estimate.mid * 1.08,
                     },
                     {
                       desc:
                         `${form.type} ${form.typology} para recuperar`,
-                      price:
-                        estimate.mid * 0.79,
+                      price: estimate.mid * 0.79,
                     },
                   ].map((item, index) => (
                     <div
                       key={index}
                       className="flex items-center justify-between gap-3 text-sm"
                     >
-                      <p className="text-xs text-slate-300">
-                        {item.desc} ·{" "}
-                        {form.zone}
+                      <p className="text-xs text-primary/75">
+                        {item.desc} · {form.zone}
                       </p>
 
-                      <p className="shrink-0 font-bold text-slate-200">
-                        {formatPrice(
-                          item.price
-                        )}
+                      <p className="shrink-0 font-bold text-primary">
+                        {formatPrice(item.price)}
                       </p>
                     </div>
                   ))}
                 </div>
 
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-xs text-primary/55">
                   * São exemplos matemáticos, não
                   imóveis vendidos ou transações
                   comprovadas.
                 </p>
               </div>
 
-              {/* PEDIDO DE REUNIÃO */}
-              <div className="space-y-5 rounded-2xl border border-white/10 bg-slate-900 p-6">
+              {/* =================================
+                  PEDIDO DE REUNIÃO
+                 ================================= */}
 
+              <div className="space-y-5 rounded-2xl border border-primary/10 bg-background p-6 shadow-sm">
+
+                {/* TÍTULO */}
                 <div>
-                  <p className="mb-1 text-sm font-semibold text-white">
+                  <p className="mb-1 text-sm font-semibold text-primary">
                     Solicitar avaliação presencial
                     gratuita
                   </p>
 
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-primary/55">
                     Indique a data e hora preferidas.
                     O consultor confirmará a
                     disponibilidade posteriormente.
                   </p>
                 </div>
 
-                {/* DIAS */}
+                {/* =================================
+                    SELEÇÃO DO DIA
+                   ================================= */}
+
                 <div>
-                  <p className="mb-2 text-xs text-slate-400">
+                  <p className="mb-2 text-xs text-primary/65">
                     Escolha um dia
                   </p>
 
                   <div className="flex flex-wrap gap-2">
                     {days.map((day) => {
                       const selected =
-                        form.selectedDay
-                          ?.toDateString() ===
+                        form.selectedDay?.toDateString() ===
                         day.toDateString();
 
                       return (
@@ -903,13 +1053,11 @@ export default function MarketStudy() {
                               selectedTime: null,
                             })
                           }
-                          aria-pressed={
-                            selected
-                          }
+                          aria-pressed={selected}
                           className={`flex flex-col items-center rounded-xl border px-3 py-2 text-xs transition-all ${
                             selected
-                              ? "border-orange-500 bg-orange-500 text-white"
-                              : "border-white/10 bg-white/5 text-slate-300 hover:border-white/30"
+                              ? "border-accent bg-accent text-white"
+                              : "border-primary/10 bg-surface/30 text-primary/75 hover:border-accent/45"
                           }`}
                         >
                           <span className="font-semibold">
@@ -926,51 +1074,55 @@ export default function MarketStudy() {
                   </div>
                 </div>
 
-                {/* HORÁRIOS */}
+                {/* =================================
+                    SELEÇÃO DO HORÁRIO
+                   ================================= */}
+
                 {form.selectedDay && (
                   <div>
-                    <p className="mb-2 text-xs text-slate-400">
+                    <p className="mb-2 text-xs text-primary/65">
                       Horário preferido
                     </p>
 
                     <div className="flex flex-wrap gap-2">
-                      {TIME_SLOTS.map(
-                        (time) => (
-                          <button
-                            key={time}
-                            type="button"
-                            onClick={() =>
-                              updateForm({
-                                selectedTime:
-                                  time,
-                              })
-                            }
-                            aria-pressed={
-                              form.selectedTime ===
-                              time
-                            }
-                            className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
-                              form.selectedTime ===
-                              time
-                                ? "border-orange-500 bg-orange-500 text-white"
-                                : "border-white/10 bg-white/5 text-slate-300 hover:border-white/30"
-                            }`}
-                          >
-                            {time}
-                          </button>
-                        )
-                      )}
+                      {TIME_SLOTS.map((time) => (
+                        <button
+                          key={time}
+                          type="button"
+                          onClick={() =>
+                            updateForm({
+                              selectedTime: time,
+                            })
+                          }
+                          aria-pressed={
+                            form.selectedTime === time
+                          }
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+                            form.selectedTime === time
+                              ? "border-accent bg-accent text-white"
+                              : "border-primary/10 bg-surface/30 text-primary/75 hover:border-accent/45"
+                          }`}
+                        >
+                          {time}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}
 
-                {/* CONTACTOS */}
-                <div className="space-y-3 border-t border-white/5 pt-4">
-                  <p className="text-xs font-semibold text-slate-400">
+                {/* =================================
+                    DADOS DO CLIENTE
+                   ================================= */}
+
+                <div className="space-y-3 border-t border-primary/10 pt-4">
+
+                  <p className="text-xs font-semibold text-primary/65">
                     Os seus dados de contacto
                   </p>
 
+                  {/* NOME E EMAIL */}
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+
                     <input
                       required
                       type="text"
@@ -980,11 +1132,10 @@ export default function MarketStudy() {
                       value={form.name}
                       onChange={(event) =>
                         updateForm({
-                          name:
-                            event.target.value,
+                          name: event.target.value,
                         })
                       }
-                      className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                      className="w-full rounded-xl border border-primary/10 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none"
                     />
 
                     <input
@@ -996,14 +1147,14 @@ export default function MarketStudy() {
                       value={form.email}
                       onChange={(event) =>
                         updateForm({
-                          email:
-                            event.target.value,
+                          email: event.target.value,
                         })
                       }
-                      className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                      className="w-full rounded-xl border border-primary/10 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none"
                     />
                   </div>
 
+                  {/* TELEFONE */}
                   <input
                     type="tel"
                     autoComplete="tel"
@@ -1012,32 +1163,37 @@ export default function MarketStudy() {
                     value={form.phone}
                     onChange={(event) =>
                       updateForm({
-                        phone:
-                          event.target.value,
+                        phone: event.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-primary/10 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/35 transition-colors focus:border-accent focus:outline-none"
                   />
                 </div>
 
-                {/* ERRO */}
+                {/* =================================
+                    ERRO DE ENVIO
+                   ================================= */}
+
                 {submitError && (
                   <p
                     role="alert"
-                    className="text-xs text-red-400"
+                    className="text-xs text-red-600"
                   >
                     {submitError}
                   </p>
                 )}
 
-                {/* ENVIAR */}
+                {/* =================================
+                    ENVIAR PEDIDO
+                   ================================= */}
+
                 <button
                   type="button"
                   onClick={() =>
                     void handleSubmit()
                   }
                   disabled={!canSubmit}
-                  className="w-full rounded-2xl bg-orange-500 py-4 font-bold text-white transition-all hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="w-full rounded-2xl bg-accent py-4 font-bold text-white shadow-sm transition-all duration-300 hover:bg-primary disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {submitting
                     ? "A enviar..."
@@ -1050,20 +1206,22 @@ export default function MarketStudy() {
                       : "Selecione dia e hora"}
                 </button>
 
-                <p className="text-center text-xs text-slate-500">
+                {/* AVISO */}
+                <p className="text-center text-xs text-primary/55">
                   O envio do pedido não
                   garante a disponibilidade
                   da data selecionada.
                 </p>
               </div>
 
-              {/* VOLTAR */}
+              {/* =================================
+                  REGRESSAR AO PASSO 1
+                 ================================= */}
+
               <button
                 type="button"
-                onClick={() =>
-                  setStep(1)
-                }
-                className="text-sm text-slate-500 transition-colors hover:text-white"
+                onClick={() => setStep(1)}
+                className="text-sm text-primary/55 transition-colors hover:text-accent"
               >
                 ← Alterar dados do imóvel
               </button>
@@ -1076,19 +1234,23 @@ export default function MarketStudy() {
 
         {submitted && (
           <div className="space-y-6 py-12 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20 text-3xl text-emerald-400">
+
+            {/* ÍCONE DE SUCESSO */}
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-700">
               ✓
             </div>
 
+            {/* MENSAGEM */}
             <div>
-              <h2 className="mb-2 text-2xl font-black text-emerald-400">
+              <h2 className="mb-2 text-2xl font-black text-emerald-700">
                 Pedido enviado com sucesso!
               </h2>
 
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-primary/65">
                 Recebemos a sua preferência
                 para{" "}
-                <strong className="text-white">
+
+                <strong className="text-primary">
                   {form.selectedDay &&
                     form.selectedTime &&
                     formatVisitDate(
@@ -1096,17 +1258,23 @@ export default function MarketStudy() {
                       form.selectedTime
                     )}
                 </strong>
+
                 . A reunião fica sujeita
                 a confirmação pelo consultor.
               </p>
             </div>
 
-            <div className="mx-auto max-w-sm rounded-2xl border border-white/10 bg-slate-900 p-5 text-left">
-              <p className="mb-3 text-xs tracking-wider text-slate-500 uppercase">
+            {/* =================================
+                INFORMAÇÃO SOBRE A REUNIÃO
+               ================================= */}
+
+            <div className="mx-auto max-w-sm rounded-2xl border border-primary/10 bg-background p-5 text-left shadow-sm">
+
+              <p className="mb-3 text-xs tracking-wider text-primary/55 uppercase">
                 O que esperar da reunião
               </p>
 
-              <ul className="space-y-2 text-sm text-slate-300">
+              <ul className="space-y-2 text-sm text-primary/75">
                 {[
                   "Análise presencial do imóvel",
                   "Relatório de mercado com dados verificados",
@@ -1117,7 +1285,7 @@ export default function MarketStudy() {
                     key={item}
                     className="flex items-center gap-2"
                   >
-                    <span className="text-orange-500">
+                    <span className="text-accent">
                       →
                     </span>
 

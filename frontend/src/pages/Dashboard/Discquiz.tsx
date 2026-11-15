@@ -5,7 +5,6 @@ import type { FormEvent } from "react";
 import { API_BASE_URL as API_BASE } from "../../config/api";
 
 type DiscProfile = "D" | "I" | "S" | "C";
-
 type QuizStep = "intro" | "quiz" | "result";
 
 interface DiscOption {
@@ -39,15 +38,13 @@ interface LeadForm {
 }
 
 type DiscAnswers = Record<number, DiscProfile>;
-
 type DiscScores = Record<DiscProfile, number>;
 
-const DISC_TYPES: DiscProfile[] = [
-  "D",
-  "I",
-  "S",
-  "C",
-];
+const DISC_TYPES: DiscProfile[] = ["D", "I", "S", "C"];
+
+// ==========================================
+// PERGUNTAS DO QUESTIONÁRIO
+// ==========================================
 
 const QUESTIONS: DiscQuestion[] = [
   {
@@ -316,6 +313,10 @@ const QUESTIONS: DiscQuestion[] = [
   },
 ];
 
+// ==========================================
+// PERFIS DISC
+// ==========================================
+
 const PROFILES: Record<DiscProfile, DiscProfileInfo> = {
   D: {
     label: "Dominante",
@@ -379,10 +380,10 @@ const PROFILES: Record<DiscProfile, DiscProfileInfo> = {
   },
 };
 
-/**
- * Baralha as opções sem alterar
- * o array original.
- */
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
+
 function shuffleOptions(
   options: DiscOption[]
 ): DiscOption[] {
@@ -400,10 +401,6 @@ function shuffleOptions(
   return shuffled;
 }
 
-/**
- * Calcula quantas respostas existem
- * para cada perfil DISC.
- */
 function calculateScores(
   answers: DiscAnswers
 ): DiscScores {
@@ -421,12 +418,6 @@ function calculateScores(
   return scores;
 }
 
-/**
- * Identifica o perfil com maior pontuação.
- *
- * Em caso de empate, mantém a ordem
- * D, I, S, C, como no código original.
- */
 function calculateProfile(
   scores: DiscScores
 ): DiscProfile {
@@ -439,8 +430,11 @@ function calculateProfile(
   );
 }
 
-export default function DiscQuiz() {
+// ==========================================
+// COMPONENTE PRINCIPAL
+// ==========================================
 
+export default function DiscQuiz() {
   const [step, setStep] =
     useState<QuizStep>("intro");
 
@@ -454,9 +448,7 @@ export default function DiscQuiz() {
     useState<DiscQuestion[]>(() =>
       QUESTIONS.map((question) => ({
         ...question,
-        options: shuffleOptions(
-          question.options
-        ),
+        options: shuffleOptions(question.options),
       }))
     );
 
@@ -481,20 +473,18 @@ export default function DiscQuiz() {
   );
 
   const scores = calculateScores(answers);
-
   const profileKey = calculateProfile(scores);
-
   const profile = PROFILES[profileKey];
 
-  const answeredCount =
-    Object.keys(answers).length;
-
+  const answeredCount = Object.keys(answers).length;
   const hasCompletedQuiz =
     answeredCount === QUESTIONS.length;
 
-  function handleAnswer(
-    type: DiscProfile
-  ): void {
+  // ========================================
+  // RESPONDER A UMA PERGUNTA
+  // ========================================
+
+  function handleAnswer(type: DiscProfile): void {
     const nextAnswers: DiscAnswers = {
       ...answers,
       [currentQ]: type,
@@ -502,9 +492,7 @@ export default function DiscQuiz() {
 
     setAnswers(nextAnswers);
 
-    if (
-      currentQ + 1 < QUESTIONS.length
-    ) {
+    if (currentQ + 1 < QUESTIONS.length) {
       setCurrentQ((current) => current + 1);
     } else {
       setStep("result");
@@ -516,6 +504,10 @@ export default function DiscQuiz() {
       setCurrentQ((current) => current - 1);
     }
   }
+
+  // ========================================
+  // REINICIAR TESTE
+  // ========================================
 
   function handleRestart(): void {
     setStep("intro");
@@ -535,21 +527,15 @@ export default function DiscQuiz() {
     setShuffled(
       QUESTIONS.map((question) => ({
         ...question,
-        options: shuffleOptions(
-          question.options
-        ),
+        options: shuffleOptions(question.options),
       }))
     );
   }
 
-  /**
-   * Envia o contacto e o perfil DISC
-   * para o endpoint de leads.
-   *
-   * O resultado é incluído na mensagem,
-   * permitindo ao consultor consultá-lo
-   * no painel administrativo.
-   */
+  // ========================================
+  // ENVIAR RESULTADO
+  // ========================================
+
   async function handleLeadSubmit(
     event: FormEvent<HTMLFormElement>
   ): Promise<void> {
@@ -591,8 +577,7 @@ export default function DiscQuiz() {
       );
 
       if (!response.ok) {
-        const errorText =
-          await response.text();
+        const errorText = await response.text();
 
         throw new Error(
           errorText ||
@@ -617,23 +602,30 @@ export default function DiscQuiz() {
     }
   }
 
+  // ==========================================
+  // ECRÃ DE INTRODUÇÃO
+  // ==========================================
+
   if (step === "intro") {
     return (
-      <div className="min-h-screen bg-slate-950 px-6 pt-28 pb-20 text-white">
-        <div className="mx-auto max-w-2xl space-y-8 text-center">
+      <div className="min-h-screen bg-background px-6 pt-16 pb-20 text-primary">
+        <div className="mx-auto max-w-3xl space-y-8 text-center">
 
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold tracking-widest text-orange-400 uppercase">
-            ⚡ Descubra o seu perfil
+          {/* IDENTIFICAÇÃO */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-4 py-2 text-xs font-semibold tracking-widest text-accent uppercase">
+            ✦ Descubra o seu perfil
           </div>
 
-          <h1 className="text-4xl leading-none font-black tracking-tight md:text-5xl">
-            Que tipo de <br />
-            <span className="text-orange-500">
+          {/* TÍTULO */}
+          <h1 className="text-4xl leading-tight font-black tracking-tight text-primary md:text-5xl">
+            Que tipo de
+            <span className="block text-accent">
               comprador é você?
             </span>
           </h1>
 
-          <p className="mx-auto max-w-xl text-lg leading-relaxed text-slate-400">
+          {/* DESCRIÇÃO */}
+          <p className="mx-auto max-w-xl text-lg leading-relaxed text-primary/65">
             12 perguntas. 3 minutos. Um perfil
             que ajuda o Frederico a trabalhar
             exatamente como você precisa — e
@@ -641,41 +633,42 @@ export default function DiscQuiz() {
             depressa.
           </p>
 
-          {/* PERFIS DISPONÍVEIS */}
-          <div className="grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
+          {/* PERFIS DISC */}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {DISC_TYPES.map((key) => {
               const item = PROFILES[key];
 
               return (
                 <div
                   key={key}
-                  className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4 text-center"
+                  className="space-y-3 rounded-2xl border border-primary/10 bg-surface/35 p-5 text-center shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-accent/35 hover:shadow-md"
                 >
                   <div className="text-3xl">
                     {item.emoji}
                   </div>
 
-                  <div className="text-xs font-semibold tracking-wider text-white uppercase">
+                  <p className="text-xs font-bold tracking-wider text-primary uppercase">
                     {item.label}
-                  </div>
+                  </p>
 
-                  <div className="text-xs leading-snug text-slate-500">
+                  <p className="text-xs leading-relaxed text-primary/60">
                     {item.tagline.split(".")[0]}
-                  </div>
+                  </p>
                 </div>
               );
             })}
           </div>
 
+          {/* INICIAR */}
           <button
             type="button"
             onClick={() => setStep("quiz")}
-            className="rounded-2xl bg-orange-500 px-10 py-4 text-lg font-bold text-white shadow-xl shadow-orange-500/20 transition-all hover:bg-orange-600 active:scale-95"
+            className="rounded-2xl bg-accent px-10 py-4 text-base font-bold text-white shadow-lg shadow-accent/15 transition-all duration-300 hover:bg-primary active:scale-95"
           >
             Iniciar o teste →
           </button>
 
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-primary/45">
             100% gratuito · Sem registo ·
             Resultado imediato
           </p>
@@ -683,6 +676,10 @@ export default function DiscQuiz() {
       </div>
     );
   }
+
+  // ==========================================
+  // ECRÃ DO QUESTIONÁRIO
+  // ==========================================
 
   if (step === "quiz") {
     const question = shuffled[currentQ];
@@ -692,22 +689,24 @@ export default function DiscQuiz() {
     }
 
     return (
-      <div className="min-h-screen bg-slate-950 px-6 pt-24 pb-20 text-white">
+      <div className="min-h-screen bg-background px-6 pt-16 pb-20 text-primary">
         <div className="mx-auto max-w-2xl">
 
           {/* PROGRESSO */}
-          <div className="mb-8">
-            <div className="mb-2 flex justify-between text-xs text-slate-500">
+          <div className="mb-10">
+            <div className="mb-3 flex justify-between text-xs font-medium text-primary/55">
               <span>
                 Pergunta {currentQ + 1} de{" "}
                 {QUESTIONS.length}
               </span>
 
-              <span>{progress}%</span>
+              <span className="font-semibold text-accent">
+                {progress}%
+              </span>
             </div>
 
             <div
-              className="h-1.5 overflow-hidden rounded-full bg-white/10"
+              className="h-2 overflow-hidden rounded-full bg-surface"
               role="progressbar"
               aria-label="Progresso do questionário"
               aria-valuenow={progress}
@@ -715,7 +714,7 @@ export default function DiscQuiz() {
               aria-valuemax={100}
             >
               <div
-                className="h-full rounded-full bg-orange-500 transition-all duration-500"
+                className="h-full rounded-full bg-accent transition-all duration-500"
                 style={{
                   width: `${progress}%`,
                 }}
@@ -725,7 +724,7 @@ export default function DiscQuiz() {
 
           {/* PERGUNTA */}
           <div className="mb-8">
-            <p className="text-xl leading-snug font-bold text-white md:text-2xl">
+            <p className="text-xl leading-snug font-bold text-primary md:text-2xl">
               {question.text}
             </p>
           </div>
@@ -735,27 +734,30 @@ export default function DiscQuiz() {
             {question.options.map(
               (option, index) => {
                 const isSelected =
-                  answers[currentQ] ===
-                  option.type;
+                  answers[currentQ] === option.type;
 
                 return (
                   <button
-                    key={option.type}
+                    key={`${question.id}-${index}`}
                     type="button"
                     onClick={() =>
                       handleAnswer(option.type)
                     }
                     aria-pressed={isSelected}
-                    className={`group w-full rounded-2xl border px-5 py-4 text-left text-sm transition-all ${
+                    className={`group flex w-full items-center rounded-2xl border px-5 py-4 text-left text-sm leading-relaxed transition-all duration-300 ${
                       isSelected
-                        ? "border-orange-500/50 bg-orange-500/10 text-white"
-                        : "border-white/10 bg-white/5 text-slate-300 hover:border-orange-500/50 hover:bg-orange-500/10 hover:text-white"
+                        ? "border-accent bg-accent/10 text-primary shadow-sm"
+                        : "border-primary/10 bg-background text-primary/75 shadow-sm hover:border-accent/50 hover:bg-surface/45 hover:text-primary"
                     }`}
                   >
-                    <span className="mr-3 inline-block h-6 w-6 shrink-0 rounded-full border border-white/20 text-center text-xs leading-6 font-semibold group-hover:border-orange-500">
-                      {String.fromCharCode(
-                        65 + index
-                      )}
+                    <span
+                      className={`mr-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-colors ${
+                        isSelected
+                          ? "border-accent bg-accent text-white"
+                          : "border-primary/15 bg-surface/50 text-primary/65 group-hover:border-accent group-hover:text-accent"
+                      }`}
+                    >
+                      {String.fromCharCode(65 + index)}
                     </span>
 
                     {option.label}
@@ -765,14 +767,12 @@ export default function DiscQuiz() {
             )}
           </div>
 
-          {/* VOLTAR ATRÁS */}
+          {/* PERGUNTA ANTERIOR */}
           {currentQ > 0 && (
             <button
               type="button"
-              onClick={
-                handlePreviousQuestion
-              }
-              className="mt-6 text-sm text-slate-500 transition-colors hover:text-white"
+              onClick={handlePreviousQuestion}
+              className="mt-8 text-sm font-medium text-primary/55 transition-colors hover:text-accent"
             >
               ← Pergunta anterior
             </button>
@@ -782,57 +782,55 @@ export default function DiscQuiz() {
     );
   }
 
+  // ==========================================
+  // ECRÃ DE RESULTADOS
+  // ==========================================
+
   if (step === "result" && hasCompletedQuiz) {
     const total = QUESTIONS.length;
 
     return (
-      <div className="min-h-screen bg-slate-950 px-6 pt-24 pb-24 text-white">
+      <div className="min-h-screen bg-background px-6 pt-16 pb-24 text-primary">
         <div className="mx-auto max-w-2xl space-y-8">
 
           {/* RESULTADO PRINCIPAL */}
           <div
-            className="rounded-3xl border p-8 text-center"
+            className="rounded-3xl border p-8 text-center shadow-sm"
             style={{
               background: profile.bg,
               borderColor: profile.border,
             }}
           >
-            <div className="mb-3 text-5xl">
+            <div className="mb-4 text-5xl">
               {profile.emoji}
             </div>
 
             <div
-              className="mb-3 inline-block rounded-full px-3 py-1 text-xs font-bold tracking-widest uppercase"
+              className="mb-4 inline-block rounded-full px-4 py-1.5 text-xs font-bold tracking-widest uppercase"
               style={{
-                background:
-                  `${profile.color}22`,
+                background: `${profile.color}22`,
                 color: profile.color,
               }}
             >
               Perfil {profile.label}
             </div>
 
-            <h2
-              className="mb-2 text-2xl font-black"
-              style={{
-                color: "#1e293b",
-              }}
-            >
+            <h2 className="mb-3 text-2xl font-black text-primary">
               {profile.tagline}
             </h2>
 
-            <p className="text-sm leading-relaxed text-slate-600">
+            <p className="text-sm leading-relaxed text-primary/75">
               {profile.description}
             </p>
           </div>
 
-          {/* DISTRIBUIÇÃO DOS RESULTADOS */}
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
-            <p className="mb-4 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          {/* DISTRIBUIÇÃO DOS PERFIS */}
+          <div className="rounded-2xl border border-primary/10 bg-surface/30 p-6 shadow-sm">
+            <p className="mb-5 text-xs font-bold tracking-wider text-primary/65 uppercase">
               Distribuição do seu perfil
             </p>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {DISC_TYPES.map((key) => {
                 const item = PROFILES[key];
 
@@ -849,32 +847,29 @@ export default function DiscQuiz() {
                     className="flex items-center gap-3"
                   >
                     <span
-                      className="w-28 shrink-0 text-sm"
+                      className="w-28 shrink-0 text-sm font-medium"
                       style={{
                         color: isMainProfile
                           ? item.color
                           : "#64748b",
                       }}
                     >
-                      {item.emoji}{" "}
-                      {item.label}
+                      {item.emoji} {item.label}
                     </span>
 
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-primary/10">
                       <div
                         className="h-full rounded-full transition-all duration-700"
                         style={{
-                          width:
-                            `${percentage}%`,
-                          background:
-                            isMainProfile
-                              ? item.color
-                              : "#334155",
+                          width: `${percentage}%`,
+                          background: isMainProfile
+                            ? item.color
+                            : "#A47B67",
                         }}
                       />
                     </div>
 
-                    <span className="w-8 text-right text-xs text-slate-500">
+                    <span className="w-10 text-right text-xs font-semibold text-primary/60">
                       {percentage}%
                     </span>
                   </div>
@@ -884,26 +879,26 @@ export default function DiscQuiz() {
           </div>
 
           {/* ACOMPANHAMENTO */}
-          <div className="rounded-2xl border border-white/10 bg-slate-900 p-6">
-            <p className="mb-3 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          <div className="rounded-2xl border border-primary/10 bg-surface/35 p-6 shadow-sm">
+            <p className="mb-3 text-xs font-bold tracking-wider text-accent uppercase">
               Como o Frederico vai trabalhar consigo
             </p>
 
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-primary/75">
               {profile.howToWork}
             </p>
           </div>
 
-          {/* CAPTAÇÃO DE LEAD */}
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+          {/* FORMULÁRIO DE CONTACTO */}
+          <div className="rounded-2xl border border-primary/10 bg-background p-6 shadow-sm">
             {!submitted ? (
               <>
-                <p className="mb-1 text-sm font-semibold text-white">
+                <p className="mb-2 text-base font-bold text-primary">
                   Partilhe o seu resultado
                   com o Frederico
                 </p>
 
-                <p className="mb-4 text-xs text-slate-500">
+                <p className="mb-5 text-xs leading-relaxed text-primary/60">
                   O Frederico poderá analisar
                   o seu perfil e entrar em
                   contacto com imóveis
@@ -914,7 +909,7 @@ export default function DiscQuiz() {
                   onSubmit={(event) =>
                     void handleLeadSubmit(event)
                   }
-                  className="space-y-3"
+                  className="space-y-4"
                 >
                   {/* NOME */}
                   <input
@@ -931,7 +926,7 @@ export default function DiscQuiz() {
                         name: event.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-primary/15 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/40 transition-colors focus:border-accent focus:ring-1 focus:ring-accent/20 focus:outline-none"
                   />
 
                   {/* EMAIL */}
@@ -949,7 +944,7 @@ export default function DiscQuiz() {
                         email: event.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-primary/15 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/40 transition-colors focus:border-accent focus:ring-1 focus:ring-accent/20 focus:outline-none"
                   />
 
                   {/* TELEFONE */}
@@ -967,24 +962,24 @@ export default function DiscQuiz() {
                         phone: event.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-xl border border-primary/15 bg-surface/25 px-4 py-3 text-sm text-primary placeholder:text-primary/40 transition-colors focus:border-accent focus:ring-1 focus:ring-accent/20 focus:outline-none"
                   />
 
                   {/* ERRO */}
                   {submitError && (
                     <p
                       role="alert"
-                      className="text-xs text-red-400"
+                      className="text-xs text-red-600"
                     >
                       {submitError}
                     </p>
                   )}
 
-                  {/* ENVIAR */}
+                  {/* SUBMETER */}
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full rounded-xl bg-orange-500 py-3 font-semibold text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+                    className="w-full rounded-xl bg-accent py-3 font-semibold text-white shadow-sm transition-all duration-300 hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting
                       ? "A enviar..."
@@ -993,16 +988,20 @@ export default function DiscQuiz() {
                 </form>
               </>
             ) : (
-              <div className="space-y-2 py-4 text-center">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20 text-lg text-emerald-400">
+              /* CONFIRMAÇÃO */
+              <div
+                role="status"
+                className="space-y-3 py-4 text-center"
+              >
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-xl text-emerald-700">
                   ✓
                 </div>
 
-                <p className="font-semibold text-emerald-400">
+                <p className="font-semibold text-emerald-700">
                   Perfil enviado com sucesso!
                 </p>
 
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-primary/60">
                   O Frederico poderá analisar
                   o seu perfil e entrar em
                   contacto consigo.
@@ -1015,7 +1014,7 @@ export default function DiscQuiz() {
           <button
             type="button"
             onClick={handleRestart}
-            className="w-full py-2 text-sm text-slate-500 transition-colors hover:text-white"
+            className="w-full py-2 text-sm font-medium text-primary/55 transition-colors hover:text-accent"
           >
             Refazer o teste
           </button>
@@ -1024,12 +1023,16 @@ export default function DiscQuiz() {
     );
   }
 
+  // ==========================================
+  // ESTADO DE RECUPERAÇÃO
+  // ==========================================
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-6 text-white">
+    <div className="flex min-h-screen items-center justify-center bg-background px-6 text-primary">
       <button
         type="button"
         onClick={handleRestart}
-        className="rounded-xl bg-orange-500 px-6 py-3 font-semibold text-white hover:bg-orange-600"
+        className="rounded-xl bg-accent px-6 py-3 font-semibold text-white transition-all hover:bg-primary"
       >
         Recomeçar o questionário
       </button>

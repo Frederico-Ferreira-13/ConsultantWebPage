@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -12,18 +11,8 @@ import { API_BASE_URL as API_BASE } from "../../../config/api";
 // TIPOS
 // ==========================================
 
-/**
- * Separadores disponíveis na gestão
- * de testemunhos.
- */
 type TestimonialTab = "pending" | "published";
 
-/**
- * Estrutura dos testemunhos devolvidos
- * pelo Backend.
- *
- * Confirmar os campos com o DTO da API.
- */
 interface Testimonial {
   testimonialId: number;
   clientName: string;
@@ -33,9 +22,6 @@ interface Testimonial {
   isVisible: boolean;
 }
 
-/**
- * Propriedades do componente Stars.
- */
 interface StarsProps {
   value: number;
 }
@@ -44,15 +30,6 @@ interface StarsProps {
 // CONSTANTES
 // ==========================================
 
-/**
- * Identificador provisório do consultor.
- *
- * Futuramente deverá ser obtido da
- * associação entre o utilizador autenticado
- * e o respetivo consultor.
- */
-const CONSULTANT_ID = 1;
-
 const STAR_VALUES = [1, 2, 3, 4, 5];
 
 // ==========================================
@@ -60,8 +37,8 @@ const STAR_VALUES = [1, 2, 3, 4, 5];
 // ==========================================
 
 /**
- * Confirma que um objeto recebido da API
- * contém os campos essenciais.
+ * Valida os campos essenciais de um
+ * testemunho recebido da API.
  */
 function isTestimonial(
   value: unknown
@@ -80,13 +57,14 @@ function isTestimonial(
     typeof item.testimonialId === "number" &&
     typeof item.clientName === "string" &&
     typeof item.testimonialText === "string" &&
-    typeof item.rating === "number"
+    typeof item.rating === "number" &&
+    typeof item.isVisible === "boolean"
   );
 }
 
 /**
- * Converte uma resposta da API
- * numa lista de testemunhos válidos.
+ * Converte a resposta da API numa
+ * lista de testemunhos válidos.
  */
 function parseTestimonials(
   value: unknown
@@ -107,18 +85,13 @@ function parseTestimonials(
 }
 
 // ==========================================
-// FORMATAR DATA
+// FORMATAÇÃO
 // ==========================================
 
-/**
- * Apresenta a data no formato português.
- */
 function formatDate(
   value?: string | null
 ): string {
-  if (!value) {
-    return "";
-  }
+  if (!value) return "";
 
   const date = new Date(value);
 
@@ -138,8 +111,8 @@ function formatDate(
 // ==========================================
 
 /**
- * Apresenta a classificação de um
- * testemunho entre 1 e 5 estrelas.
+ * Apresenta a classificação de 1 a 5
+ * estrelas utilizando a cor da marca.
  */
 function Stars({ value }: StarsProps) {
   return (
@@ -153,8 +126,8 @@ function Stars({ value }: StarsProps) {
           key={star}
           className={`h-3.5 w-3.5 ${
             star <= value
-              ? "fill-orange-500 text-orange-500"
-              : "fill-none text-slate-700"
+              ? "fill-accent text-accent"
+              : "fill-none text-surface/30"
           }`}
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -177,7 +150,9 @@ function Stars({ value }: StarsProps) {
 // ==========================================
 
 export default function AdminTestimonials() {
-  const { token } = useAuth();
+  const { user, token } = useAuth();
+
+  const consultantId = user?.userId;
 
   // ========================================
   // ESTADOS
@@ -211,7 +186,9 @@ export default function AdminTestimonials() {
    */
   const fetchAll = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
-      if (!token) {
+      if (!token || consultantId == null) {
+        setPending([]);
+        setPublished([]);
         setLoading(false);
         return;
       }
@@ -224,57 +201,64 @@ export default function AdminTestimonials() {
           Authorization: `Bearer ${token}`,
         };
 
-        const [pendingResponse, publishedResponse] =
-          await Promise.all([
-            fetch(
-              `${API_BASE}/testimonials/consultant/${CONSULTANT_ID}/moderation`,
-              {
-                headers,
-                signal,
-              }
-            ),
-
-            fetch(
-              `${API_BASE}/testimonials/consultant/${CONSULTANT_ID}`,
-              {
-                headers,
-                signal,
-              }
-            ),
-          ]);
+        const [
+          moderationResponse,
+          publishedResponse,
+        ] = await Promise.all([
+          fetch(
+            `${API_BASE}/testimonials/consultant/${consultantId}/moderation`,
+            {
+              headers,
+              signal,
+            }
+          ),
+          fetch(
+            `${API_BASE}/testimonials/consultant/${consultantId}`,
+            {
+              headers,
+              signal,
+            }
+          ),
+        ]);
 
         if (
-          !pendingResponse.ok ||
+          !moderationResponse.ok ||
           !publishedResponse.ok
         ) {
           throw new Error(
-            "Não foi possível carregar os testemunhos."
+            `Não foi possível carregar os testemunhos. Moderação: HTTP ${moderationResponse.status}; Publicados: HTTP ${publishedResponse.status}.`
           );
         }
 
-        const [pendingData, publishedData]: [
-          unknown,
-          unknown
-        ] = await Promise.all([
-          pendingResponse.json(),
-          publishedResponse.json(),
-        ]);
+        const moderationData: unknown =
+          await moderationResponse.json();
 
-        if (signal?.aborted) {
-          return;
-        }
+        const publishedData: unknown =
+          await publishedResponse.json();
+
+        if (signal?.aborted) return;
+
+        const moderationTestimonials =
+          parseTestimonials(moderationData);
+
+        const approvedTestimonials =
+          parseTestimonials(publishedData);
 
         setPending(
-          parseTestimonials(pendingData)
+          moderationTestimonials.filter(
+            (testimonial) =>
+              !testimonial.isVisible
+          )
         );
 
         setPublished(
-          parseTestimonials(publishedData)
+          approvedTestimonials.filter(
+            (testimonial) =>
+              testimonial.isVisible
+          )
         );
       } catch (error: unknown) {
-        if (signal?.aborted) {
-          return;
-        }
+        if (signal?.aborted) return;
 
         console.error(
           "Erro ao carregar testemunhos:",
@@ -286,13 +270,16 @@ export default function AdminTestimonials() {
             ? error.message
             : "Não foi possível carregar os testemunhos."
         );
+
+        setPending([]);
+        setPublished([]);
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
         }
       }
     },
-    [token]
+    [token, consultantId]
   );
 
   // ========================================
@@ -316,7 +303,7 @@ export default function AdminTestimonials() {
   /**
    * Aprova ou oculta um testemunho.
    *
-   * Após o sucesso do pedido HTTP,
+   * Após a confirmação da API,
    * move o testemunho entre as listas.
    */
   const handleSetVisibility = async (
@@ -505,7 +492,7 @@ export default function AdminTestimonials() {
     return (
       <div
         role="alert"
-        className="rounded-xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="rounded-xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         É necessário iniciar sessão para
         gerir os testemunhos.
@@ -529,7 +516,7 @@ export default function AdminTestimonials() {
           Testemunhos
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-surface/65">
           Modera os testemunhos submetidos
           pelos clientes.
         </p>
@@ -539,39 +526,38 @@ export default function AdminTestimonials() {
           SEPARADORES
          ===================================== */}
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+
+        {/* PENDENTES */}
         <button
           type="button"
-          onClick={() =>
-            setTab("pending")
-          }
+          onClick={() => setTab("pending")}
           aria-pressed={tab === "pending"}
-          className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+          className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
             tab === "pending"
-              ? "border-orange-500 bg-orange-500 text-white"
-              : "border-white/10 bg-white/5 text-slate-400 hover:border-white/30"
+              ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
+              : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
           }`}
         >
           Pendentes
-          <span className="ml-1.5 opacity-70">
+          <span className="ml-1.5 opacity-75">
             ({pending.length})
           </span>
         </button>
 
+        {/* PUBLICADOS */}
         <button
           type="button"
-          onClick={() =>
-            setTab("published")
-          }
+          onClick={() => setTab("published")}
           aria-pressed={tab === "published"}
-          className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+          className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
             tab === "published"
-              ? "border-orange-500 bg-orange-500 text-white"
-              : "border-white/10 bg-white/5 text-slate-400 hover:border-white/30"
+              ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
+              : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
           }`}
         >
           Publicados
-          <span className="ml-1.5 opacity-70">
+          <span className="ml-1.5 opacity-75">
             ({published.length})
           </span>
         </button>
@@ -584,7 +570,7 @@ export default function AdminTestimonials() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
         >
           {error}
         </div>
@@ -594,13 +580,14 @@ export default function AdminTestimonials() {
           LISTAGEM
          ===================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
 
+        {/* CARREGAMENTO */}
         {loading ? (
           <div
             role="status"
             aria-label="A carregar testemunhos"
-            className="space-y-2 p-6"
+            className="space-y-3 p-6"
           >
             {[1, 2, 3].map((item) => (
               <div
@@ -610,23 +597,43 @@ export default function AdminTestimonials() {
             ))}
           </div>
         ) : list.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            {tab === "pending"
-              ? "Não há testemunhos por moderar."
-              : "Ainda não há testemunhos publicados."}
-          </p>
+
+          /* SEM RESULTADOS */
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-2xl">
+              {tab === "pending" ? "✉" : "★"}
+            </div>
+
+            <p className="text-sm font-semibold text-white">
+              {tab === "pending"
+                ? "Não há testemunhos pendentes"
+                : "Ainda não há testemunhos publicados"}
+            </p>
+
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
+              {tab === "pending"
+                ? "Os testemunhos que aguardam aprovação aparecerão nesta lista."
+                : "Os testemunhos aprovados aparecerão nesta lista."}
+            </p>
+          </div>
         ) : (
-          <div className="divide-y divide-white/5">
+
+          /* LISTA DE TESTEMUNHOS */
+          <div className="divide-y divide-white/10">
 
             {list.map((testimonial) => (
               <article
                 key={testimonial.testimonialId}
-                className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-start md:gap-6"
+                className="flex flex-col gap-3 px-6 py-5 transition-colors duration-300 hover:bg-white/5 md:flex-row md:items-start md:gap-6"
               >
                 {/* CONTEÚDO */}
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex items-center gap-2">
-                    <p className="text-sm font-medium text-white">
+
+                  {/* CLIENTE E ESTRELAS */}
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+
+                    <p className="text-sm font-semibold text-white">
                       {testimonial.clientName}
                     </p>
 
@@ -635,12 +642,14 @@ export default function AdminTestimonials() {
                     />
                   </div>
 
-                  <p className="text-sm text-slate-400">
+                  {/* TEXTO */}
+                  <p className="text-sm leading-relaxed text-surface/75">
                     {testimonial.testimonialText}
                   </p>
 
+                  {/* DATA */}
                   {testimonial.createdAt && (
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-2 text-[11px] text-surface/50">
                       {formatDate(
                         testimonial.createdAt
                       )}
@@ -648,9 +657,13 @@ export default function AdminTestimonials() {
                   )}
                 </div>
 
-                {/* AÇÕES */}
-                <div className="flex shrink-0 items-center gap-2">
+                {/* =================================
+                    AÇÕES
+                   ================================= */}
 
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+
+                  {/* APROVAR */}
                   {tab === "pending" ? (
                     <button
                       type="button"
@@ -661,7 +674,7 @@ export default function AdminTestimonials() {
                         )
                       }
                       disabled={actioningId !== null}
-                      className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-400 transition-all hover:bg-emerald-500/20 disabled:opacity-50"
+                      className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-400 transition-all duration-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {actioningId ===
                       testimonial.testimonialId
@@ -669,6 +682,8 @@ export default function AdminTestimonials() {
                         : "Aprovar"}
                     </button>
                   ) : (
+
+                    /* OCULTAR */
                     <button
                       type="button"
                       onClick={() =>
@@ -678,7 +693,7 @@ export default function AdminTestimonials() {
                         )
                       }
                       disabled={actioningId !== null}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 transition-all hover:bg-white/10 disabled:opacity-50"
+                      className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent transition-all duration-300 hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {actioningId ===
                       testimonial.testimonialId
@@ -687,6 +702,7 @@ export default function AdminTestimonials() {
                     </button>
                   )}
 
+                  {/* ELIMINAR */}
                   <button
                     type="button"
                     onClick={() =>
@@ -695,7 +711,7 @@ export default function AdminTestimonials() {
                       )
                     }
                     disabled={actioningId !== null}
-                    className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-400 transition-all hover:bg-red-500/20 disabled:opacity-50"
+                    className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition-all duration-300 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Eliminar
                   </button>

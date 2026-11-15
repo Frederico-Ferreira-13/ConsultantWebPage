@@ -1,4 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link } from "react-router-dom";
+
+// ==========================================
+// TIPOS
+// ==========================================
 
 interface FooterLink {
   to: string;
@@ -11,13 +15,21 @@ interface SocialLink {
   icon: string;
 }
 
+// ==========================================
+// DADOS DO CONSULTOR
+// ==========================================
+
 const CONSULTANT = {
-  name: "FREDERICO",
-  role: "Consultor",
+  name: "Pedro Fernandes",
+  role: "Real Estate",
   email: "admin.test@consultantwebpage.com",
   description:
     "Consultoria imobiliária moderna, apoiada em dados e tecnologia, para tornar cada compra ou venda de casa mais simples e transparente.",
 };
+
+// ==========================================
+// NAVEGAÇÃO
+// ==========================================
 
 const QUICK_LINKS: FooterLink[] = [
   { to: "/imoveis", label: "Imóveis" },
@@ -30,6 +42,10 @@ const TOOLS_LINKS: FooterLink[] = [
   { to: "/avaliacao", label: "Estudo de Mercado" },
   { to: "/login", label: "Área Pessoal" },
 ];
+
+// ==========================================
+// REDES SOCIAIS
+// ==========================================
 
 const SOCIAL_LINKS: SocialLink[] = [
   {
@@ -49,86 +65,133 @@ const SOCIAL_LINKS: SocialLink[] = [
   },
 ];
 
-export default function Footer() {
-  const year: number = new Date().getFullYear();
+// ==========================================
+// FOOTER
+// ==========================================
 
+/**
+ * Rodapé principal do website.
+ *
+ * Utiliza a identidade visual oficial
+ * da Pedro Fernandes Real Estate.
+ *
+ * Inclui:
+ * - Logótipo
+ * - Apresentação do consultor
+ * - Navegação
+ * - Ferramentas
+ * - Redes sociais
+ * - Direitos de autor
+ */
+export default function Footer() {
+  // Ano atual.
+  const year = new Date().getFullYear();
+
+  // Apresenta apenas redes sociais
+  // que tenham um endereço configurado.
   const activeSocialLinks = SOCIAL_LINKS.filter(
-    (social) => social.href.trim().length > 0
+    (social) =>
+      social.href.trim().length > 0
   );
 
-  const consultantInitial =
-    CONSULTANT.name.charAt(0).toUpperCase();
-
   return (
-    <footer className="border-t border-white/5 bg-slate-950 px-6 pt-16 pb-8 text-slate-400 md:px-12">
+    <footer className="border-t border-white/10 bg-primary px-6 pt-16 pb-8 text-surface/80 md:px-12">
+
       <div className="mx-auto max-w-6xl">
+
+        {/* =====================================
+            CONTEÚDO PRINCIPAL
+           ===================================== */}
+
         <div className="mb-12 grid grid-cols-1 gap-10 md:grid-cols-4">
 
+          {/* =====================================
+              IDENTIDADE DO CONSULTOR
+             ===================================== */}
+
           <div className="space-y-4 md:col-span-2">
+
+            {/* LOGÓTIPO */}
             <Link
               to="/"
-              className="group flex w-fit items-center gap-2"
+              className="group flex w-fit items-center gap-3"
               aria-label="Ir para a página inicial"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-tr from-orange-500 to-orange-600 shadow-lg shadow-orange-500/20 transition-transform group-hover:rotate-6">
-                <span className="text-base font-black text-white">
-                  {consultantInitial}
-                </span>
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center transition-transform duration-300 group-hover:scale-105">
+                <img
+                  src="/images/pedro-fernandes-logo.png"
+                  alt="Pedro Fernandes Real Estate"
+                  className="h-full w-full object-contain"
+                />
               </div>
 
+              {/* NOME E MARCA */}
               <div className="flex flex-col">
-                <span className="text-sm leading-none font-bold tracking-tight text-white">
+                <span className="text-base leading-none font-bold tracking-tight text-white">
                   {CONSULTANT.name}
                 </span>
 
-                <span className="mt-1 text-[9px] font-semibold tracking-[0.2em] text-orange-500 uppercase">
+                <span className="mt-1 text-[10px] font-semibold tracking-[0.2em] text-accent uppercase">
                   {CONSULTANT.role}
                 </span>
               </div>
             </Link>
 
-            <p className="max-w-sm text-sm leading-relaxed">
+            {/* DESCRIÇÃO */}
+            <p className="max-w-sm text-sm leading-relaxed text-surface/75">
               {CONSULTANT.description}
             </p>
 
-            {/* Redes sociais configuradas */}
+            {/* =================================
+                REDES SOCIAIS
+               ================================= */}
+
             {activeSocialLinks.length > 0 && (
               <div className="flex items-center gap-2 pt-2">
-                {activeSocialLinks.map((social) => (
-                  <a
-                    key={social.label}
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Visitar ${social.label}`}
-                    title={social.label}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-400 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 hover:text-orange-400"
-                  >
-                    <svg
-                      className="h-4 w-4"
-                      fill="currentColor"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
+
+                {activeSocialLinks.map(
+                  (social) => (
+                    <a
+                      key={social.label}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Visitar ${social.label}`}
+                      title={social.label}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-surface/70 transition-all duration-300 hover:border-accent/50 hover:bg-accent/15 hover:text-accent"
                     >
-                      <path d={social.icon} />
-                    </svg>
-                  </a>
-                ))}
+                      <svg
+                        className="h-4 w-4"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path d={social.icon} />
+                      </svg>
+                    </a>
+                  )
+                )}
               </div>
             )}
           </div>
 
+          {/* =====================================
+              NAVEGAÇÃO
+             ===================================== */}
+
           <nav aria-label="Navegação do rodapé">
+
             <h3 className="mb-4 text-xs font-bold tracking-wider text-white uppercase">
               Navegação
             </h3>
 
             <ul className="space-y-2.5">
+
               {QUICK_LINKS.map((link) => (
                 <li key={link.to}>
                   <Link
                     to={link.to}
-                    className="text-sm transition-colors hover:text-orange-400"
+                    className="text-sm text-surface/75 transition-colors duration-300 hover:text-accent"
                   >
                     {link.label}
                   </Link>
@@ -137,8 +200,14 @@ export default function Footer() {
             </ul>
           </nav>
 
+          {/* =====================================
+              FERRAMENTAS E CONTACTO
+             ===================================== */}
+
           <div>
+
             <nav aria-label="Ferramentas do rodapé">
+
               <h3 className="mb-4 text-xs font-bold tracking-wider text-white uppercase">
                 Ferramentas
               </h3>
@@ -148,7 +217,7 @@ export default function Footer() {
                   <li key={link.to}>
                     <Link
                       to={link.to}
-                      className="text-sm transition-colors hover:text-orange-400"
+                      className="text-sm text-surface/75 transition-colors duration-300 hover:text-accent"
                     >
                       {link.label}
                     </Link>
@@ -157,22 +226,29 @@ export default function Footer() {
               </ul>
             </nav>
 
+            {/* EMAIL */}
             <a
               href={`mailto:${CONSULTANT.email}`}
-              className="block text-sm transition-colors hover:text-orange-400"
+              className="block text-sm text-surface/75 transition-colors duration-300 hover:text-accent"
             >
               {CONSULTANT.email}
             </a>
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-white/5 pt-6 sm:flex-row">
-          <p className="text-xs text-slate-600">
-            © {year} {CONSULTANT.name} {CONSULTANT.role}.
-            {" "}Todos os direitos reservados.
+        {/* =====================================
+            DIREITOS DE AUTOR
+           ===================================== */}
+
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 sm:flex-row">
+
+          <p className="text-xs text-surface/60">
+            © {year} {CONSULTANT.name}{" "}
+            {CONSULTANT.role}. Todos os direitos
+            reservados.
           </p>
 
-          <p className="text-xs text-slate-700">
+          <p className="text-xs text-surface/50">
             Feito com dedicação em Portugal 🇵🇹
           </p>
         </div>

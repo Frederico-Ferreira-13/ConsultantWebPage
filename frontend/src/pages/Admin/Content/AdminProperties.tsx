@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -14,6 +13,10 @@ import type {
 
 import { useAuth } from "../../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../../config/api";
+
+// ==========================================
+// TIPOS
+// ==========================================
 
 interface SectionProps {
   title: string;
@@ -64,7 +67,6 @@ interface PropertyForm {
   complement: string;
   realEstateTypeId: string;
   cityId: string;
-  thumbnailUrl: string;
   status: string;
   isFeatured: boolean;
   typology: string;
@@ -76,18 +78,31 @@ interface PendingMedia {
   isMain: boolean;
 }
 
-interface PropertyPrice {
-  amount: number;
-  currency: string;
-}
-
+// Contrato de RealEstateResponseDto.cs
 interface AdminProperty {
   realEstateId: number;
+  consultantId: number;
+  realEstateTypeId: number;
+  cityId: number;
   title: string;
-  thumbnailUrl?: string | null;
-  price?: PropertyPrice | null;
-  status?: string | null;
-  isActive?: boolean;
+  description: string | null;
+  thumbnailUrl: string | null;
+  price: number;
+  currency: string;
+  status: string;
+  isFeatured: boolean;
+  createdAt: string;
+}
+
+// Contrato de PagedResult<T>
+interface PagedResult<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
 }
 
 interface CityResponse {
@@ -123,10 +138,14 @@ interface CreatePropertyRequest {
   thumbnailUrl: string | null;
   externalSourceUrl: null;
   externalReferenceId: null;
-  status: string;
   isFeatured: boolean;
-  consultantId: number;
 }
+
+// ==========================================
+// CONSTANTES
+// ==========================================
+
+const PAGE_SIZE = 100;
 
 const EMPTY_FORM: PropertyForm = {
   title: "",
@@ -141,18 +160,11 @@ const EMPTY_FORM: PropertyForm = {
   complement: "",
   realEstateTypeId: "",
   cityId: "",
-  thumbnailUrl: "",
   status: "Disponível",
   isFeatured: false,
   typology: "",
 };
 
-const EMPTY_FEEDBACK: FeedbackState = {
-  message: "",
-  type: "",
-};
-
-// Temporário: confirmar os IDs reais no Backend.
 const PROPERTY_TYPES: SelectOption[] = [
   { value: 1, label: "Apartamento" },
   { value: 2, label: "Moradia" },
@@ -186,19 +198,99 @@ const STATUS_OPTIONS: SelectOption[] = [
   { value: "Vendido", label: "Vendido" },
 ];
 
+// ==========================================
+// VALIDAÇÃO DAS RESPOSTAS
+// ==========================================
+
+function isRecord(
+  value: unknown
+): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+function isAdminProperty(
+  value: unknown
+): value is AdminProperty {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.realEstateId === "number" &&
+    typeof value.title === "string" &&
+    typeof value.price === "number" &&
+    typeof value.currency === "string" &&
+    typeof value.status === "string"
+  );
+}
+
+function parsePropertyPage(
+  data: unknown
+): PagedResult<AdminProperty> {
+  if (!isRecord(data)) {
+    throw new Error(
+      "A API não devolveu uma resposta paginada válida."
+    );
+  }
+
+  if (
+    !Array.isArray(data.items) ||
+    typeof data.totalCount !== "number" ||
+    typeof data.page !== "number" ||
+    typeof data.pageSize !== "number"
+  ) {
+    throw new Error(
+      "A estrutura da paginação não corresponde ao Backend."
+    );
+  }
+
+  const items = data.items;
+
+  if (!items.every(isAdminProperty)) {
+    throw new Error(
+      "A API devolveu imóveis com dados inválidos."
+    );
+  }
+
+  const page = data.page;
+  const pageSize = data.pageSize;
+  const totalCount = data.totalCount;
+
+  const totalPages =
+    Math.ceil(totalCount / pageSize);
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+    hasNext: page < totalPages,
+    hasPrevious: page > 1,
+  };
+}
+
+// ==========================================
+// COMPONENTES AUXILIARES
+// ==========================================
+
 function Section({
   title,
   children,
 }: SectionProps) {
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
-      <div className="border-b border-white/5 px-6 py-4">
+    <section className="mb-6 overflow-hidden rounded-2xl border border-white/10 bg-primary">
+      <div className="border-b border-white/10 px-6 py-4">
         <h2 className="text-sm font-semibold text-white">
           {title}
         </h2>
       </div>
 
-      <div className="p-6">{children}</div>
+      <div className="p-6">
+        {children}
+      </div>
     </section>
   );
 }
@@ -214,9 +306,8 @@ function Field({
 }: FieldProps) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-slate-400">
+      <label className="mb-1.5 block text-xs font-medium text-surface/75">
         {label}
-
         {required && (
           <span className="ml-1 text-red-400">*</span>
         )}
@@ -230,11 +321,11 @@ function Field({
         required={required}
         min={type === "number" ? 0 : undefined}
         step={type === "number" ? "any" : undefined}
-        className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+        className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-surface/35 focus:border-accent focus:outline-none"
       />
 
       {hint && (
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-xs text-surface/60">
           {hint}
         </p>
       )}
@@ -252,9 +343,8 @@ function Select({
 }: SelectProps) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-slate-400">
+      <label className="mb-1.5 block text-xs font-medium text-surface/75">
         {label}
-
         {required && (
           <span className="ml-1 text-red-400">*</span>
         )}
@@ -265,7 +355,7 @@ function Select({
         onChange={onChange}
         required={required}
         disabled={disabled}
-        className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white transition-colors focus:border-orange-500 focus:outline-none disabled:opacity-50"
+        className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-accent focus:outline-none disabled:opacity-50"
       >
         <option value="">Selecionar...</option>
 
@@ -291,7 +381,7 @@ function Feedback({
   return (
     <p
       role={type === "error" ? "alert" : "status"}
-      className={`mt-2 text-xs ${
+      className={`mt-3 text-sm ${
         type === "error"
           ? "text-red-400"
           : "text-emerald-400"
@@ -303,8 +393,14 @@ function Feedback({
   );
 }
 
+// ==========================================
+// COMPONENTE PRINCIPAL
+// ==========================================
+
 export default function AdminProperties() {
   const { token, user } = useAuth();
+
+  const consultantId = user?.userId;
 
   const [properties, setProperties] =
     useState<AdminProperty[]>([]);
@@ -343,10 +439,17 @@ export default function AdminProperties() {
     useState<string>("");
 
   const [feedback, setFeedback] =
-    useState<FeedbackState>(EMPTY_FEEDBACK);
+    useState<FeedbackState>({
+      message: "",
+      type: "",
+    });
 
   const [submitting, setSubmitting] =
     useState<boolean>(false);
+
+  // ========================================
+  // CARREGAR CIDADES
+  // ========================================
 
   useEffect(() => {
     if (!token) {
@@ -372,11 +475,12 @@ export default function AdminProperties() {
 
         if (!response.ok) {
           throw new Error(
-            "Não foi possível carregar as cidades."
+            `Erro HTTP ${response.status} ao carregar cidades.`
           );
         }
 
-        const data: unknown = await response.json();
+        const data: unknown =
+          await response.json();
 
         if (controller.signal.aborted) return;
 
@@ -386,12 +490,18 @@ export default function AdminProperties() {
           );
         }
 
-        const formatted: SelectOption[] = (
-          data as CityResponse[]
-        ).map((city) => ({
-          value: city.cityId,
-          label: city.cityName,
-        }));
+        const formatted: SelectOption[] =
+          data
+            .filter(
+              (city): city is CityResponse =>
+                isRecord(city) &&
+                typeof city.cityId === "number" &&
+                typeof city.cityName === "string"
+            )
+            .map((city) => ({
+              value: city.cityId,
+              label: city.cityName,
+            }));
 
         setCities(formatted);
       } catch (error: unknown) {
@@ -403,8 +513,7 @@ export default function AdminProperties() {
         );
 
         setFeedback({
-          message:
-            "Não foi possível carregar as cidades.",
+          message: "Não foi possível carregar as cidades.",
           type: "error",
         });
       } finally {
@@ -419,9 +528,20 @@ export default function AdminProperties() {
     return () => controller.abort();
   }, [token]);
 
+  // ========================================
+  // CARREGAR IMÓVEIS
+  // ========================================
+
+  /**
+   * Consulta os imóveis ativos associados
+   * ao consultor identificado na API.
+   *
+   * Respeita a paginação do Backend.
+   */
   const fetchProperties = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
-      if (!token) {
+      if (!token || consultantId == null) {
+        setProperties([]);
         setLoading(false);
         return;
       }
@@ -429,33 +549,59 @@ export default function AdminProperties() {
       setLoading(true);
 
       try {
-        const response = await fetch(
-          `${API_BASE}/realestate`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            signal,
+        const allProperties: AdminProperty[] = [];
+
+        let currentPage = 1;
+        let hasNext = true;
+
+        while (hasNext) {
+          const params = new URLSearchParams({
+            consultantId: String(consultantId),
+            page: String(currentPage),
+            pageSize: String(PAGE_SIZE),
+          });
+
+          const response = await fetch(
+            `${API_BASE}/realestate?${params.toString()}`,
+            {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              signal,
+            }
+          );
+
+          if (!response.ok) {
+            const details = await response.text();
+
+            throw new Error(
+              `Não foi possível carregar os imóveis. HTTP ${response.status}. ${details}`
+            );
           }
-        );
 
-        if (!response.ok) {
-          throw new Error(
-            "Não foi possível carregar os imóveis."
-          );
+          const data: unknown =
+            await response.json();
+
+          if (signal?.aborted) return;
+
+          const result = parsePropertyPage(data);
+
+          allProperties.push(...result.items);
+
+          hasNext = result.hasNext;
+          currentPage++;
         }
 
-        const data: unknown = await response.json();
+        if (!signal?.aborted) {
+          setProperties(allProperties);
 
-        if (signal?.aborted) return;
-
-        if (!Array.isArray(data)) {
-          throw new Error(
-            "Resposta de imóveis inválida."
+          setFeedback((current) =>
+            current.type === "error"
+              ? { message: "", type: "" }
+              : current
           );
         }
-
-        setProperties(data as AdminProperty[]);
       } catch (error: unknown) {
         if (signal?.aborted) return;
 
@@ -464,9 +610,13 @@ export default function AdminProperties() {
           error
         );
 
+        setProperties([]);
+
         setFeedback({
           message:
-            "Não foi possível carregar a lista de imóveis.",
+            error instanceof Error
+              ? error.message
+              : "Não foi possível carregar os imóveis.",
           type: "error",
         });
       } finally {
@@ -475,7 +625,7 @@ export default function AdminProperties() {
         }
       }
     },
-    [token]
+    [token, consultantId]
   );
 
   useEffect(() => {
@@ -485,6 +635,10 @@ export default function AdminProperties() {
 
     return () => controller.abort();
   }, [fetchProperties]);
+
+  // ========================================
+  // FORMULÁRIO
+  // ========================================
 
   const updateField = (
     field: keyof PropertyForm,
@@ -500,18 +654,23 @@ export default function AdminProperties() {
     cityId: string
   ): string => {
     const city = cities.find(
-      (item) => Number(item.value) === Number(cityId)
+      (item) =>
+        Number(item.value) === Number(cityId)
     );
 
     return city?.label ?? "";
   };
 
-  /**
-   * Envia um ficheiro para o Backend.
-   *
-   * O Backend é responsável por validar
-   * o ficheiro e comunicar com o Cloudinary.
-   */
+  const resetForm = (): void => {
+    setFormData({ ...EMPTY_FORM });
+    setMediaList([]);
+    setVideoUrl("");
+  };
+
+  // ========================================
+  // UPLOAD DE MEDIA
+  // ========================================
+
   const uploadMedia = async (
     file: File,
     mediaKind: "image" | "video"
@@ -568,7 +727,7 @@ export default function AdminProperties() {
     }
 
     setUploadingMedia(true);
-    setFeedback(EMPTY_FEEDBACK);
+    setFeedback({ message: "", type: "" });
 
     try {
       const uploads = await Promise.all(
@@ -580,14 +739,16 @@ export default function AdminProperties() {
       setMediaList((current) => {
         const hasMainImage = current.some(
           (item) =>
-            item.type === "image" && item.isMain
+            item.type === "image" &&
+            item.isMain
         );
 
         const newMedia: PendingMedia[] =
           uploads.map((url, index) => ({
             url,
             type: "image",
-            isMain: !hasMainImage && index === 0,
+            isMain:
+              !hasMainImage && index === 0,
           }));
 
         return [...current, ...newMedia];
@@ -614,7 +775,7 @@ export default function AdminProperties() {
     if (!file || uploadingMedia) return;
 
     setUploadingMedia(true);
-    setFeedback(EMPTY_FEEDBACK);
+    setFeedback({ message: "", type: "" });
 
     try {
       const url = await uploadMedia(
@@ -679,7 +840,7 @@ export default function AdminProperties() {
     ]);
 
     setVideoUrl("");
-    setFeedback(EMPTY_FEEDBACK);
+    setFeedback({ message: "", type: "" });
   };
 
   const removeMedia = (
@@ -687,51 +848,50 @@ export default function AdminProperties() {
   ): void => {
     setMediaList((current) => {
       const updated = current.filter(
-        (_, currentIndex) => currentIndex !== index
+        (_, currentIndex) =>
+          currentIndex !== index
       );
 
       const hasMainImage = updated.some(
         (item) =>
-          item.type === "image" && item.isMain
+          item.type === "image" &&
+          item.isMain
       );
 
       if (hasMainImage) return updated;
 
-      const firstImageIndex = updated.findIndex(
-        (item) => item.type === "image"
-      );
+      const firstImageIndex =
+        updated.findIndex(
+          (item) => item.type === "image"
+        );
 
-      return updated.map((item, currentIndex) => ({
-        ...item,
-        isMain:
-          currentIndex === firstImageIndex &&
-          item.type === "image",
-      }));
+      return updated.map(
+        (item, currentIndex) => ({
+          ...item,
+          isMain:
+            item.type === "image" &&
+            currentIndex === firstImageIndex,
+        })
+      );
     });
   };
 
   const setMainImage = (
     index: number
   ): void => {
-    setMediaList((current) => {
-      if (current[index]?.type !== "image") {
-        return current;
-      }
-
-      return current.map((item, currentIndex) => ({
+    setMediaList((current) =>
+      current.map((item, currentIndex) => ({
         ...item,
         isMain:
           item.type === "image" &&
           currentIndex === index,
-      }));
-    });
+      }))
+    );
   };
 
-  const resetForm = (): void => {
-    setFormData({ ...EMPTY_FORM });
-    setMediaList([]);
-    setVideoUrl("");
-  };
+  // ========================================
+  // CRIAR IMÓVEL
+  // ========================================
 
   const handleCreate = async (
     event: FormEvent<HTMLFormElement>
@@ -740,7 +900,7 @@ export default function AdminProperties() {
 
     if (submitting || uploadingMedia) return;
 
-    if (user?.userId == null || !token) {
+    if (!token || consultantId == null) {
       setFeedback({
         message:
           "É necessário iniciar sessão para criar imóveis.",
@@ -761,9 +921,7 @@ export default function AdminProperties() {
       !formData.price.trim() ||
       !Number.isFinite(price) ||
       price < 0 ||
-      !Number.isInteger(realEstateTypeId) ||
       realEstateTypeId <= 0 ||
-      !Number.isInteger(cityId) ||
       cityId <= 0
     ) {
       setFeedback({
@@ -775,16 +933,15 @@ export default function AdminProperties() {
     }
 
     setSubmitting(true);
-    setFeedback(EMPTY_FEEDBACK);
+    setFeedback({ message: "", type: "" });
 
-    // Permite distinguir uma falha de criação
-    // de uma falha posterior nos media.
     let createdPropertyId: number | null = null;
 
     try {
       const mainImage = mediaList.find(
         (item) =>
-          item.type === "image" && item.isMain
+          item.type === "image" &&
+          item.isMain
       );
 
       const firstImage = mediaList.find(
@@ -792,7 +949,9 @@ export default function AdminProperties() {
       );
 
       const thumbnail =
-        mainImage?.url ?? firstImage?.url ?? null;
+        mainImage?.url ??
+        firstImage?.url ??
+        null;
 
       const payload: CreatePropertyRequest = {
         title: formData.title.trim(),
@@ -812,9 +971,7 @@ export default function AdminProperties() {
         thumbnailUrl: thumbnail,
         externalSourceUrl: null,
         externalReferenceId: null,
-        status: formData.status,
         isFeatured: formData.isFeatured,
-        consultantId: user.userId,
       };
 
       const response = await fetch(
@@ -830,8 +987,10 @@ export default function AdminProperties() {
       );
 
       if (!response.ok) {
+        const details = await response.text();
+
         throw new Error(
-          (await response.text()) ||
+          details ||
             "Não foi possível criar o imóvel."
         );
       }
@@ -841,12 +1000,14 @@ export default function AdminProperties() {
 
       if (!propertyData.realEstateId) {
         throw new Error(
-          "O Backend não devolveu o ID do imóvel criado."
+          "O Backend não devolveu o ID do imóvel."
         );
       }
 
-      createdPropertyId = propertyData.realEstateId;
+      createdPropertyId =
+        propertyData.realEstateId;
 
+      // Associar a tipologia, caso exista.
       let typologyWarning = false;
 
       if (formData.typology) {
@@ -871,8 +1032,9 @@ export default function AdminProperties() {
           const category: CategoryResponse =
             await categoryResponse.json();
 
+          // Endpoint confirmado no RealEstateController.
           const syncResponse = await fetch(
-            `${API_BASE}/realestatecategories/property/${createdPropertyId}/sync`,
+            `${API_BASE}/realestate/${createdPropertyId}/categories`,
             {
               method: "PUT",
               headers: {
@@ -887,7 +1049,7 @@ export default function AdminProperties() {
 
           if (!syncResponse.ok) {
             throw new Error(
-              "Erro ao associar tipologia."
+              "Erro ao associar a tipologia."
             );
           }
         } catch (error) {
@@ -900,6 +1062,7 @@ export default function AdminProperties() {
         }
       }
 
+      // Associar fotografias e vídeos.
       if (mediaList.length > 0) {
         const mediaPayload = mediaList.map(
           (item) => ({
@@ -926,7 +1089,7 @@ export default function AdminProperties() {
 
         if (!mediaResponse.ok) {
           throw new Error(
-            "O imóvel foi criado, mas não foi possível associar as fotografias e vídeos."
+            "O imóvel foi criado, mas ocorreu um erro ao associar os media."
           );
         }
       }
@@ -936,9 +1099,11 @@ export default function AdminProperties() {
 
       setFeedback({
         message: typologyWarning
-          ? "Imóvel criado, mas não foi possível associar a tipologia."
+          ? "Imóvel criado. Não foi possível associar a tipologia."
           : "Imóvel criado com sucesso!",
-        type: typologyWarning ? "error" : "success",
+        type: typologyWarning
+          ? "error"
+          : "success",
       });
 
       await fetchProperties();
@@ -956,8 +1121,6 @@ export default function AdminProperties() {
         type: "error",
       });
 
-      // Atualiza a lista caso o imóvel
-      // já tenha sido criado no Backend.
       if (createdPropertyId !== null) {
         await fetchProperties();
       }
@@ -966,6 +1129,14 @@ export default function AdminProperties() {
     }
   };
 
+  // ========================================
+  // IMPORTAR IMÓVEL
+  // ========================================
+
+  /**
+   * O endpoint atual importa os dados,
+   * mas não cria automaticamente o imóvel.
+   */
   const handleImport = async (
     event: FormEvent<HTMLFormElement>
   ): Promise<void> => {
@@ -974,7 +1145,7 @@ export default function AdminProperties() {
     if (!token || submitting) return;
 
     setSubmitting(true);
-    setFeedback(EMPTY_FEEDBACK);
+    setFeedback({ message: "", type: "" });
 
     try {
       const response = await fetch(
@@ -994,31 +1165,39 @@ export default function AdminProperties() {
       if (!response.ok) {
         throw new Error(
           (await response.text()) ||
-            "Não foi possível importar o imóvel."
+            "Não foi possível importar os dados."
         );
       }
 
-      setImportUrl("");
-      setShowImport(false);
+      const importedData: unknown =
+        await response.json();
+
+      console.info(
+        "Dados do anúncio importado:",
+        importedData
+      );
 
       setFeedback({
-        message: "Imóvel importado com sucesso!",
+        message:
+          "Dados importados com sucesso. O imóvel ainda não foi guardado na plataforma.",
         type: "success",
       });
-
-      await fetchProperties();
     } catch (error: unknown) {
       setFeedback({
         message:
           error instanceof Error
             ? error.message
-            : "Erro ao importar imóvel.",
+            : "Erro ao importar o imóvel.",
         type: "error",
       });
     } finally {
       setSubmitting(false);
     }
   };
+
+  // ========================================
+  // ALTERAR ESTADO
+  // ========================================
 
   const handleStatusChange = async (
     id: number,
@@ -1043,7 +1222,7 @@ export default function AdminProperties() {
 
       if (!response.ok) {
         throw new Error(
-          "Não foi possível alterar o estado do imóvel."
+          `Erro HTTP ${response.status} ao alterar o estado.`
         );
       }
 
@@ -1053,11 +1232,15 @@ export default function AdminProperties() {
         message:
           error instanceof Error
             ? error.message
-            : "Erro ao alterar estado.",
+            : "Erro ao alterar o estado.",
         type: "error",
       });
     }
   };
+
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
 
   return (
     <div className="space-y-6">
@@ -1069,8 +1252,8 @@ export default function AdminProperties() {
             Imóveis
           </h1>
 
-          <p className="mt-1 text-sm text-slate-500">
-            Gira os imóveis da plataforma.
+          <p className="mt-1 text-sm text-surface/60">
+            Gerir os imóveis associados ao consultor.
           </p>
         </div>
 
@@ -1080,11 +1263,13 @@ export default function AdminProperties() {
             onClick={() => {
               setShowImport((current) => !current);
               setShowForm(false);
-              setFeedback(EMPTY_FEEDBACK);
+              setFeedback({ message: "", type: "" });
             }}
-            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-300 transition-all hover:bg-white/10"
+            className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-surface/80 hover:bg-white/10"
           >
-            {showImport ? "Cancelar" : "Importar URL"}
+            {showImport
+              ? "Cancelar"
+              : "Importar URL"}
           </button>
 
           <button
@@ -1092,11 +1277,13 @@ export default function AdminProperties() {
             onClick={() => {
               setShowForm((current) => !current);
               setShowImport(false);
-              setFeedback(EMPTY_FEEDBACK);
+              setFeedback({ message: "", type: "" });
             }}
-            className="rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600"
+            className="rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white hover:text-primary"
           >
-            {showForm ? "Cancelar" : "+ Novo Imóvel"}
+            {showForm
+              ? "Cancelar"
+              : "+ Novo Imóvel"}
           </button>
         </div>
       </div>
@@ -1107,11 +1294,11 @@ export default function AdminProperties() {
       )}
 
       {/* =====================================
-          IMPORTAR POR URL
+          IMPORTAR URL
          ===================================== */}
 
       {showImport && (
-        <Section title="Importar por URL">
+        <Section title="Importar dados de um anúncio">
           <form
             onSubmit={(event) =>
               void handleImport(event)
@@ -1119,32 +1306,38 @@ export default function AdminProperties() {
             className="space-y-4"
           >
             <Field
-              label="URL do imóvel (RE/MAX, Century 21, etc.)"
+              label="URL do imóvel"
               value={importUrl}
               onChange={(event) =>
                 setImportUrl(event.target.value)
               }
-              placeholder="https://www.remax.pt/..."
+              placeholder="https://..."
               required
             />
+
+            <p className="text-xs text-surface/75">
+              A importação atual consulta os dados
+              do anúncio, mas não os guarda
+              automaticamente na base de dados.
+            </p>
 
             <Feedback {...feedback} />
 
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+              className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white hover:text-primary disabled:opacity-50"
             >
               {submitting
                 ? "A importar..."
-                : "Importar"}
+                : "Importar dados"}
             </button>
           </form>
         </Section>
       )}
 
       {/* =====================================
-          CRIAR IMÓVEL
+          NOVO IMÓVEL
          ===================================== */}
 
       {showForm && (
@@ -1158,6 +1351,7 @@ export default function AdminProperties() {
 
             {/* DADOS BÁSICOS */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
               <Field
                 label="Título"
                 value={formData.title}
@@ -1287,7 +1481,6 @@ export default function AdminProperties() {
                     event.target.value
                   )
                 }
-                placeholder="Portugal"
                 required
               />
 
@@ -1304,7 +1497,7 @@ export default function AdminProperties() {
               />
 
               <Select
-                label="Estado"
+                label="Estado pretendido"
                 value={formData.status}
                 onChange={(event) =>
                   updateField(
@@ -1313,10 +1506,18 @@ export default function AdminProperties() {
                   )
                 }
                 options={STATUS_OPTIONS}
+                disabled
               />
+
             </div>
 
-            {/* DESTACAR */}
+            <p className="text-xs text-surface/60">
+              A criação atual não recebe o estado
+              comercial no Command. O estado é
+              definido pelo Backend.
+            </p>
+
+            {/* DESTAQUE */}
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -1328,12 +1529,12 @@ export default function AdminProperties() {
                     event.target.checked
                   )
                 }
-                className="rounded border-white/10 bg-slate-950 text-orange-500 focus:ring-orange-500"
+                className="rounded border-white/10 bg-white/5 text-accent"
               />
 
               <label
                 htmlFor="isFeatured"
-                className="text-sm text-slate-400"
+                className="text-sm text-surface/75"
               >
                 Destacar imóvel
               </label>
@@ -1341,7 +1542,7 @@ export default function AdminProperties() {
 
             {/* DESCRIÇÃO */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">
+              <label className="mb-1.5 block text-xs font-medium text-surface/75">
                 Descrição
               </label>
 
@@ -1355,12 +1556,12 @@ export default function AdminProperties() {
                 }
                 placeholder="Descrição detalhada do imóvel..."
                 rows={4}
-                className="w-full resize-none rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+                className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus:border-accent focus:outline-none"
               />
             </div>
 
             {/* =================================
-                FOTOGRAFIAS E VÍDEOS
+                FOTOS E VÍDEOS
                ================================= */}
 
             <div className="border-t border-white/10 pt-6">
@@ -1368,27 +1569,12 @@ export default function AdminProperties() {
                 Fotos e Vídeos
               </h3>
 
-              {/* CARREGAR IMAGENS */}
+              {/* IMAGENS */}
               <div className="mb-4">
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/5 px-4 py-3 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10">
-                  <svg
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-
+                <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/5 px-4 py-3 text-xs text-surface/80 hover:bg-white/10">
                   {uploadingMedia
                     ? "A carregar..."
-                    : "Carregar fotos"}
+                    : "Carregar fotografias"}
 
                   <input
                     type="file"
@@ -1403,24 +1589,10 @@ export default function AdminProperties() {
                 </label>
               </div>
 
-              {/* CARREGAR VÍDEO */}
+              {/* VÍDEOS */}
               <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-white/5 px-4 py-3 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10">
-                  <svg
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                    />
-                  </svg>
 
+                <label className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/5 px-4 py-3 text-xs text-surface/80 hover:bg-white/10">
                   {uploadingMedia
                     ? "A carregar..."
                     : "Carregar vídeo"}
@@ -1437,7 +1609,6 @@ export default function AdminProperties() {
                   />
                 </label>
 
-                {/* URL DE VÍDEO */}
                 <div className="flex gap-2">
                   <input
                     type="url"
@@ -1445,27 +1616,28 @@ export default function AdminProperties() {
                     onChange={(event) =>
                       setVideoUrl(event.target.value)
                     }
-                    placeholder="YouTube, Vimeo..."
-                    className="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-600 focus:border-orange-500 focus:outline-none"
+                    placeholder="URL do vídeo"
+                    className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white"
                   />
 
                   <button
                     type="button"
                     onClick={handleVideoUrlAdd}
-                    className="rounded-xl bg-white/10 px-3 py-2 text-xs font-medium text-white transition-all hover:bg-white/20"
+                    className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20"
                   >
                     Adicionar
                   </button>
                 </div>
               </div>
 
-              {/* PRÉ-VISUALIZAÇÃO DOS MEDIA */}
+              {/* PRÉ-VISUALIZAÇÃO */}
               {mediaList.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+
                   {mediaList.map((media, index) => (
                     <div
                       key={`${media.url}-${index}`}
-                      className="group relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-slate-800"
+                      className="group relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-white/10"
                     >
                       {media.type === "image" ? (
                         <img
@@ -1474,43 +1646,18 @@ export default function AdminProperties() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <svg
-                            className="h-8 w-8 text-slate-500"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            aria-hidden="true"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="1.5"
-                              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
-                            />
-                          </svg>
+                        <div className="flex h-full items-center justify-center text-xs text-surface/75">
+                          VÍDEO
                         </div>
                       )}
 
-                      <span
-                        className={`absolute top-1 left-1 rounded px-1.5 py-0.5 text-[9px] font-bold text-white ${
-                          media.type === "video"
-                            ? "bg-red-500/80"
-                            : "bg-blue-500/80"
-                        }`}
-                      >
-                        {media.type === "video"
-                          ? "VÍDEO"
-                          : "IMG"}
-                      </span>
-
                       {media.isMain && (
-                        <span className="absolute top-1 right-1 rounded bg-orange-500 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        <span className="absolute top-1 right-1 rounded bg-accent px-1.5 py-0.5 text-[9px] font-bold text-white">
                           PRINCIPAL
                         </span>
                       )}
 
-                      <div className="absolute inset-0 flex items-center justify-center gap-1 bg-black/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                      <div className="absolute inset-0 flex items-center justify-center gap-1 bg-black/70 opacity-0 transition-opacity group-hover:opacity-100">
                         {media.type === "image" &&
                           !media.isMain && (
                             <button
@@ -1518,7 +1665,7 @@ export default function AdminProperties() {
                               onClick={() =>
                                 setMainImage(index)
                               }
-                              className="rounded bg-orange-500 px-2 py-1 text-[10px] text-white"
+                              className="rounded bg-accent px-2 py-1 text-[10px] text-white"
                             >
                               Principal
                             </button>
@@ -1545,12 +1692,13 @@ export default function AdminProperties() {
             <button
               type="submit"
               disabled={submitting || uploadingMedia}
-              className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+              className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-white hover:text-primary disabled:opacity-50"
             >
               {submitting
                 ? "A guardar..."
                 : "Criar Imóvel"}
             </button>
+
           </form>
         </Section>
       )}
@@ -1560,7 +1708,7 @@ export default function AdminProperties() {
          ===================================== */}
 
       <Section
-        title={`Lista de Imóveis (${properties.length})`}
+        title={`Lista de Imóveis Ativos (${properties.length})`}
       >
         {loading ? (
           <div className="space-y-2">
@@ -1572,18 +1720,20 @@ export default function AdminProperties() {
             ))}
           </div>
         ) : properties.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            Nenhum imóvel registado.
+          <p className="text-sm text-surface/60">
+            Nenhum imóvel ativo encontrado
+            para este consultor.
           </p>
         ) : (
           <div className="space-y-2">
             {properties.map((property) => (
               <div
                 key={property.realEstateId}
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
               >
                 {/* IMÓVEL */}
                 <div className="flex min-w-0 items-center gap-3">
+
                   {property.thumbnailUrl ? (
                     <img
                       src={property.thumbnailUrl}
@@ -1591,10 +1741,8 @@ export default function AdminProperties() {
                       className="h-12 w-12 shrink-0 rounded-lg object-cover"
                     />
                   ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-800">
-                      <span className="text-xs text-slate-600">
-                        🏠
-                      </span>
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white/10">
+                      🏠
                     </div>
                   )}
 
@@ -1603,41 +1751,43 @@ export default function AdminProperties() {
                       {property.title}
                     </p>
 
-                    <p className="text-xs text-slate-500">
-                      {property.price?.amount?.toLocaleString(
-                        "pt-PT"
-                      ) ?? "—"}{" "}
-                      {property.price?.currency ?? ""}
+                    <p className="text-xs text-surface/60">
+                      {property.price.toLocaleString(
+                        "pt-PT",
+                        {
+                          style: "currency",
+                          currency:
+                            property.currency || "EUR",
+                        }
+                      )}
+
                       {" · "}
-                      {property.status ?? "—"}
+
+                      {property.status}
                     </p>
                   </div>
                 </div>
 
-                {/* ESTADO ATIVO */}
+                {/* DESATIVAR */}
                 <button
                   type="button"
                   onClick={() =>
                     void handleStatusChange(
                       property.realEstateId,
-                      property.isActive === false
+                      false
                     )
                   }
-                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs transition-all ${
-                    property.isActive !== false
-                      ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                      : "border-red-500/20 bg-red-500/10 text-red-400"
-                  }`}
+                  className="shrink-0 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-400 hover:bg-red-500/10 hover:text-red-400"
                 >
-                  {property.isActive !== false
-                    ? "Ativo"
-                    : "Inativo"}
+                  Desativar
                 </button>
+
               </div>
             ))}
           </div>
         )}
       </Section>
+
     </div>
   );
 }

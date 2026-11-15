@@ -22,7 +22,7 @@ import PropertyCard, {
 import type { Property } from "../types/property";
 
 // ==========================================
-// TIPOS DOS COMPONENTES
+// TIPOS
 // ==========================================
 
 interface CategoryRowProps {
@@ -60,8 +60,7 @@ const EURO_FORMATTER = new Intl.NumberFormat(
 // ==========================================
 
 /**
- * Confirma se o valor recebido
- * é um objeto válido.
+ * Verifica se o valor recebido é um objeto.
  */
 function isRecord(
   value: unknown
@@ -74,11 +73,8 @@ function isRecord(
 }
 
 /**
- * Valida os campos mínimos de um imóvel
- * devolvido pela API.
- *
- * Os restantes campos continuam sujeitos
- * ao contrato definido no serviço.
+ * Valida os campos mínimos do imóvel.
+ * Mantém o contrato atual do serviço.
  */
 function isProperty(
   value: unknown
@@ -108,11 +104,7 @@ function isProperty(
 }
 
 /**
- * Normaliza a resposta da API.
- *
- * Aceita:
- * - Uma lista direta.
- * - Uma resposta com propriedade value.
+ * Normaliza a resposta devolvida pelo serviço.
  */
 function normalizeProperties(
   data: unknown
@@ -128,7 +120,7 @@ function normalizeProperties(
 }
 
 /**
- * Formata o preço em euros.
+ * Formata o preço do imóvel.
  */
 function formatPrice(
   price: Property["price"]
@@ -164,11 +156,7 @@ function formatPrice(
 }
 
 /**
- * Pesquisa imóveis através dos campos
- * utilizados na listagem.
- *
- * A pesquisa é feita sobre os imóveis
- * já obtidos da API.
+ * Pesquisa nos imóveis já carregados.
  */
 function matchesSearch(
   property: Property,
@@ -205,8 +193,8 @@ function matchesSearch(
 // ==========================================
 
 /**
- * Apresenta um carrossel horizontal
- * de imóveis.
+ * Apresenta os imóveis em carrossel horizontal.
+ * Mantém o comportamento de scroll existente.
  */
 function CategoryRow({
   title,
@@ -221,40 +209,34 @@ function CategoryRow({
   const [canScrollRight, setCanScrollRight] =
     useState<boolean>(false);
 
-  // ========================================
-  // VERIFICAR SCROLL
-  // ========================================
-
+  /**
+   * Verifica se existem imóveis fora
+   * da área visível do carrossel.
+   */
   const checkScroll = (): void => {
     const element = scrollRef.current;
 
-    if (!element) {
-      return;
-    }
+    if (!element) return;
 
     setCanScrollLeft(
       element.scrollLeft > 1
     );
 
     setCanScrollRight(
-      element.scrollLeft +
-        element.clientWidth <
+      element.scrollLeft + element.clientWidth <
         element.scrollWidth - 10
     );
   };
 
-  // ========================================
-  // MOVIMENTAR CARROSSEL
-  // ========================================
-
+  /**
+   * Movimenta o carrossel.
+   */
   const scroll = (
     direction: -1 | 1
   ): void => {
     const element = scrollRef.current;
 
-    if (!element) {
-      return;
-    }
+    if (!element) return;
 
     element.scrollBy({
       left: direction * 600,
@@ -262,16 +244,14 @@ function CategoryRow({
     });
   };
 
-  // ========================================
-  // OBSERVAR DIMENSÕES
-  // ========================================
-
+  /**
+   * Atualiza as setas quando
+   * o tamanho do carrossel muda.
+   */
   useEffect(() => {
     const element = scrollRef.current;
 
-    if (!element) {
-      return;
-    }
+    if (!element) return;
 
     const updateScroll = (): void => {
       setCanScrollLeft(
@@ -295,7 +275,6 @@ function CategoryRow({
 
     return () => {
       observer.disconnect();
-
       cancelAnimationFrame(frame);
     };
   }, [properties]);
@@ -304,34 +283,27 @@ function CategoryRow({
     return null;
   }
 
-  // ========================================
-  // RENDERIZAÇÃO
-  // ========================================
-
   return (
     <section className="mb-10">
 
       {/* TÍTULO DA CATEGORIA */}
-      <h2 className="mb-4 px-6 text-lg font-bold text-white md:px-12 md:text-xl">
+      <h2 className="mb-4 px-6 text-lg font-bold text-primary md:px-12 md:text-xl">
         {title}
       </h2>
 
       <div className="group/row relative">
 
-        {/* =================================
-            BOTÃO ESQUERDA
-           ================================= */}
-
+        {/* BOTÃO ESQUERDO */}
         {canScrollLeft && (
           <button
             type="button"
             onClick={() => scroll(-1)}
             aria-label={`Deslocar ${title} para a esquerda`}
-            className="absolute top-0 bottom-0 left-0 z-20 flex w-12 items-center justify-center bg-linear-to-r from-slate-950 to-transparent opacity-0 transition-opacity group-hover/row:opacity-100 focus:opacity-100"
+            className="absolute top-0 bottom-0 left-0 z-20 flex w-12 items-center justify-center bg-linear-to-r from-background to-transparent opacity-0 transition-opacity group-hover/row:opacity-100 focus:opacity-100"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition-all hover:bg-white/30">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary transition-all hover:bg-accent hover:text-white">
               <svg
-                className="h-4 w-4 text-white"
+                className="h-4 w-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -344,14 +316,11 @@ function CategoryRow({
                   d="M15 19l-7-7 7-7"
                 />
               </svg>
-            </div>
+            </span>
           </button>
         )}
 
-        {/* =================================
-            LISTAGEM HORIZONTAL
-           ================================= */}
-
+        {/* LISTAGEM HORIZONTAL */}
         <div
           ref={scrollRef}
           onScroll={checkScroll}
@@ -368,27 +337,22 @@ function CategoryRow({
                 scrollSnapAlign: "start",
               }}
             >
-              <PropertyCard
-                property={property}
-              />
+              <PropertyCard property={property} />
             </div>
           ))}
         </div>
 
-        {/* =================================
-            BOTÃO DIREITA
-           ================================= */}
-
+        {/* BOTÃO DIREITO */}
         {canScrollRight && (
           <button
             type="button"
             onClick={() => scroll(1)}
             aria-label={`Deslocar ${title} para a direita`}
-            className="absolute top-0 right-0 bottom-0 z-20 flex w-12 items-center justify-center bg-linear-to-l from-slate-950 to-transparent opacity-0 transition-opacity group-hover/row:opacity-100 focus:opacity-100"
+            className="absolute top-0 right-0 bottom-0 z-20 flex w-12 items-center justify-center bg-linear-to-l from-background to-transparent opacity-0 transition-opacity group-hover/row:opacity-100 focus:opacity-100"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition-all hover:bg-white/30">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary transition-all hover:bg-accent hover:text-white">
               <svg
-                className="h-4 w-4 text-white"
+                className="h-4 w-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -401,7 +365,7 @@ function CategoryRow({
                   d="M9 5l7 7-7 7"
                 />
               </svg>
-            </div>
+            </span>
           </button>
         )}
       </div>
@@ -414,15 +378,17 @@ function CategoryRow({
 // ==========================================
 
 /**
- * Apresenta o imóvel principal
- * em destaque na página.
+ * Apresenta o imóvel em destaque.
+ *
+ * Preserva os contrastes escuros
+ * para garantir a leitura sobre a fotografia.
  */
 function HeroProperty({
   property,
   onPlayVideo,
 }: HeroPropertyProps) {
   return (
-    <section className="relative mb-8 h-[60vh] overflow-hidden md:h-[70vh]">
+    <section className="relative mb-8 h-[60vh] overflow-hidden bg-primary md:h-[70vh]">
 
       {/* IMAGEM PRINCIPAL */}
       <img
@@ -435,18 +401,18 @@ function HeroProperty({
         fetchPriority="high"
       />
 
-      {/* GRADIENTES */}
-      <div className="absolute inset-0 bg-linear-to-r from-slate-950 via-slate-950/60 to-transparent" />
+      {/* GRADIENTES DA MARCA */}
+      <div className="absolute inset-0 bg-linear-to-r from-primary via-primary/60 to-transparent" />
 
-      <div className="absolute inset-0 bg-linear-to-t from-slate-950 via-transparent to-transparent" />
+      <div className="absolute inset-0 bg-linear-to-t from-primary via-transparent to-transparent" />
 
-      {/* INFORMAÇÃO */}
+      {/* INFORMAÇÃO DO IMÓVEL */}
       <div className="relative flex h-full items-end px-6 pb-12 md:px-12">
 
         <div className="max-w-lg">
 
           {/* DESTAQUE */}
-          <span className="mb-4 inline-block rounded-full bg-orange-500 px-3 py-1 text-[10px] font-bold tracking-widest text-white uppercase">
+          <span className="mb-4 inline-block rounded-full bg-accent px-3 py-1 text-[10px] font-bold tracking-widest text-white uppercase">
             Destaque
           </span>
 
@@ -456,7 +422,7 @@ function HeroProperty({
           </h1>
 
           {/* LOCALIZAÇÃO */}
-          <p className="mb-2 text-sm text-slate-300">
+          <p className="mb-2 text-sm text-surface">
             {property.address?.city &&
               `${property.address.city} · `}
 
@@ -464,21 +430,21 @@ function HeroProperty({
           </p>
 
           {/* PREÇO */}
-          <p className="mb-6 text-2xl font-black text-orange-500">
+          <p className="mb-6 text-2xl font-black text-accent">
             {formatPrice(property.price)}
           </p>
 
           {/* AÇÕES */}
           <div className="flex flex-wrap items-center gap-3">
 
-            {/* VÍDEO */}
+            {/* APRESENTAÇÃO EM VÍDEO */}
             {property.hasVideo && (
               <button
                 type="button"
                 onClick={() =>
                   onPlayVideo(property)
                 }
-                className="flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-slate-900 transition-all hover:bg-orange-500 hover:text-white"
+                className="flex items-center gap-2 rounded-xl bg-background px-5 py-2.5 text-sm font-bold text-primary transition-all hover:bg-accent hover:text-white"
               >
                 <svg
                   className="ml-0.5 h-4 w-4 fill-current"
@@ -492,23 +458,21 @@ function HeroProperty({
               </button>
             )}
 
-            {/* DETALHES */}
+            {/* DETALHES DO IMÓVEL */}
             <Link
               to={`/imoveis/${property.realEstateId}`}
-              className="rounded-xl border border-white/30 bg-white/20 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/30"
+              className="rounded-xl border border-white/30 bg-white/20 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/30"
             >
               Ver detalhes
             </Link>
 
-            {/* SITE EXTERNO */}
+            {/* ANÚNCIO EXTERNO */}
             {property.externalSourceUrl && (
               <a
-                href={
-                  property.externalSourceUrl
-                }
+                href={property.externalSourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl border border-white/30 bg-white/20 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/30"
+                className="rounded-xl border border-white/30 bg-white/20 px-5 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/30"
               >
                 Ver no site
               </a>
@@ -533,7 +497,7 @@ function CenterMessage({
 }: CenterMessageProps) {
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-6">
-      <div className="max-w-md rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-sm text-slate-300">
+      <div className="max-w-md rounded-2xl border border-primary/10 bg-surface/40 p-10 text-center text-sm text-primary/70 shadow-sm">
         {children}
       </div>
     </div>
@@ -577,6 +541,10 @@ export default function Properties() {
   // CARREGAR IMÓVEIS
   // ========================================
 
+  /**
+   * Carrega os imóveis através do serviço.
+   * A lógica da API mantém-se inalterada.
+   */
   useEffect(() => {
     let mounted = true;
 
@@ -588,17 +556,13 @@ export default function Properties() {
         const data: unknown =
           await getPropertiesWithPreview();
 
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
 
         setProperties(
           normalizeProperties(data)
         );
       } catch (err: unknown) {
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
 
         console.error(
           "Erro ao carregar imóveis:",
@@ -640,16 +604,19 @@ export default function Properties() {
   // ORGANIZAR IMÓVEIS
   // ========================================
 
+  // Imóvel principal.
   const featured =
     filteredProperties.find(
       (property) => property.isFeatured
     ) ?? filteredProperties[0];
 
+  // Imóveis que possuem vídeo.
   const withVideo =
     filteredProperties.filter(
       (property) => property.hasVideo
     );
 
+  // Imóveis disponíveis.
   const available =
     filteredProperties.filter(
       (property) =>
@@ -657,6 +624,7 @@ export default function Properties() {
         property.status === "Disponível"
     );
 
+  // Apartamentos.
   const apartments =
     filteredProperties.filter((property) =>
       property.realEstateType?.typeName
@@ -664,6 +632,7 @@ export default function Properties() {
         .includes("apartamento")
     );
 
+  // Moradias.
   const houses =
     filteredProperties.filter((property) =>
       property.realEstateType?.typeName
@@ -671,6 +640,7 @@ export default function Properties() {
         .includes("moradia")
     );
 
+  // Outras categorias.
   const others =
     filteredProperties.filter((property) => {
       const typeName =
@@ -688,7 +658,7 @@ export default function Properties() {
   // ========================================
 
   return (
-    <div className="min-h-screen bg-slate-950">
+    <div className="min-h-screen bg-background text-primary">
 
       {/* =====================================
           CARREGAMENTO
@@ -700,7 +670,7 @@ export default function Properties() {
           aria-label="A carregar imóveis"
           className="flex min-h-[70vh] items-center justify-center"
         >
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
         </div>
       )}
 
@@ -712,7 +682,7 @@ export default function Properties() {
         <CenterMessage>
           <p
             role="alert"
-            className="text-red-400"
+            className="text-red-600"
           >
             {error}
           </p>
@@ -728,7 +698,7 @@ export default function Properties() {
         filteredProperties.length === 0 && (
           <CenterMessage>
 
-            <p className="mb-2 font-semibold text-white">
+            <p className="mb-2 font-semibold text-primary">
               {search
                 ? "Nenhum imóvel corresponde à pesquisa"
                 : "Ainda não há imóveis disponíveis"}
@@ -736,20 +706,20 @@ export default function Properties() {
 
             {search ? (
               <>
-                <p className="mb-4 text-slate-400">
+                <p className="mb-4 text-primary/65">
                   Não foram encontrados imóveis
                   para «{search}».
                 </p>
 
                 <Link
                   to="/imoveis"
-                  className="font-semibold text-orange-400 hover:text-orange-300"
+                  className="font-semibold text-accent transition-colors hover:text-primary"
                 >
                   Ver todos os imóveis
                 </Link>
               </>
             ) : (
-              <p className="text-slate-500">
+              <p className="text-primary/55">
                 Volte brevemente — novas
                 angariações são adicionadas
                 regularmente.
@@ -770,13 +740,13 @@ export default function Properties() {
             {/* RESULTADOS DA PESQUISA */}
             {search && (
               <div className="px-6 pt-8 md:px-12">
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-primary/65">
                   {filteredProperties.length}{" "}
                   {filteredProperties.length === 1
                     ? "imóvel encontrado"
                     : "imóveis encontrados"}{" "}
                   para{" "}
-                  <strong className="text-white">
+                  <strong className="text-primary">
                     {search}
                   </strong>
                 </p>
@@ -826,7 +796,7 @@ export default function Properties() {
             {/* TODOS OS IMÓVEIS */}
             <section className="px-6 pb-16 md:px-12">
 
-              <h2 className="mb-6 text-lg font-bold text-white md:text-xl">
+              <h2 className="mb-6 text-lg font-bold text-primary md:text-xl">
                 {search
                   ? "Resultados da pesquisa"
                   : "Todos os imóveis"}

@@ -316,8 +316,8 @@ function StarIcon({
     <svg
       className={`h-5 w-5 ${
         filled
-          ? "fill-orange-500 text-orange-500"
-          : "fill-none text-slate-600"
+          ? "fill-accent text-accent"
+          : "fill-none text-primary/30"
       }`}
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -1064,7 +1064,7 @@ export default function PropertyDetail() {
   // ========================================
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-background text-primary">
 
       {/* =====================================
           BREADCRUMB
@@ -1085,7 +1085,7 @@ export default function PropertyDetail() {
          ===================================== */}
 
       <div className="px-6 pt-4 md:px-12">
-        <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-slate-900 md:aspect-21/9">
+        <div className="relative aspect-video overflow-hidden rounded-2xl border border-primary/10 bg-primary md:aspect-21/9">
 
           {/* YOUTUBE */}
           {activeEmbed?.type ===
@@ -1300,12 +1300,12 @@ export default function PropertyDetail() {
 
           {/* DESCRIÇÃO */}
           {property.description && (
-            <section className="rounded-2xl border border-white/10 bg-slate-900 p-6">
-              <h2 className="mb-3 font-semibold text-white">
+            <section className="rounded-2xl border border-primary/10 bg-background p-6 shadow-sm">
+              <h2 className="mb-3 font-semibold text-primary">
                 Sobre o imóvel
               </h2>
 
-              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-300">
+              <p className="whitespace-pre-line text-sm leading-relaxed text-primary/75">
                 {property.description}
               </p>
             </section>
@@ -1443,7 +1443,7 @@ export default function PropertyDetail() {
           {/* PREÇO E FAVORITOS */}
           <section className="rounded-2xl border border-white/10 bg-slate-900 p-6">
 
-            <p className="mb-1 text-3xl font-black text-orange-500">
+            <p className="mb-1 text-3xl font-black text-accent">
               {formatPrice(
                 property.price?.amount,
                 property.price?.currency ??
@@ -1584,7 +1584,7 @@ export default function PropertyDetail() {
               <button
                 type="submit"
                 disabled={infoSubmitting}
-                className="w-full rounded-xl bg-orange-500 py-2.5 text-sm font-semibold text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+                className="w-full rounded-xl bg-accent py-2.5 text-sm font-semibold text-white transition-all hover:bg-primary disabled:opacity-50"
               >
                 {infoSubmitting
                   ? "A enviar..."
@@ -1628,7 +1628,7 @@ export default function PropertyDetail() {
                       event.target.value
                     )
                   }
-                  className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white [color-scheme:dark] transition-colors focus:border-orange-500 focus:outline-none"
+                  className="w-full rounded-xl border border-primary/15 bg-surface/40 px-3 py-2.5 text-sm text-primary placeholder:text-primary/40 transition-colors focus:border-accent focus:outline-none"
                 />
 
                 <FeedbackMessage
@@ -1641,7 +1641,7 @@ export default function PropertyDetail() {
                     visitSubmitting ||
                     !visitDate
                   }
-                  className="w-full rounded-xl bg-white/10 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/20 disabled:opacity-50"
+                  className="w-full rounded-xl border border-primary/20 bg-surface py-2.5 text-sm font-semibold text-primary transition-all hover:bg-primary hover:text-white disabled:opacity-50"
                 >
                   {visitSubmitting
                     ? "A enviar..."

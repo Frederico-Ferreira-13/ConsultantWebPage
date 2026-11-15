@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import type { ReactNode } from "react";
@@ -8,7 +7,11 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../config/api";
 
-type StatAccent = "orange" | "blue" | "red";
+// ==========================================
+// TIPOS
+// ==========================================
+
+type StatAccent = "accent" | "blue" | "red";
 
 interface StatCardProps {
   label: string;
@@ -56,9 +59,26 @@ interface QuickLink {
   label: string;
 }
 
-const ACCENT_CLASSES: Record<StatAccent, string> = {
-  orange:
-    "text-orange-400 bg-orange-500/10 border-orange-500/20",
+// ==========================================
+// IDENTIDADE VISUAL
+// ==========================================
+
+/**
+ * Cores dos indicadores.
+ *
+ * Accent: cobre oficial da marca.
+ * Blue: informação e contactos.
+ * Red: ações que requerem atenção.
+ *
+ * Os fundos e bordas seguem
+ * a identidade do AdminDashboard.
+ */
+const ACCENT_CLASSES: Record<
+  StatAccent,
+  string
+> = {
+  accent:
+    "text-accent bg-accent/10 border-accent/25",
 
   blue:
     "text-blue-400 bg-blue-500/10 border-blue-500/20",
@@ -67,19 +87,30 @@ const ACCENT_CLASSES: Record<StatAccent, string> = {
     "text-red-400 bg-red-500/10 border-red-500/20",
 };
 
-const LEAD_STATUS_STYLES: Record<string, string> = {
+// ==========================================
+// ESTADOS DAS LEADS
+// ==========================================
+
+const LEAD_STATUS_STYLES: Record<
+  string,
+  string
+> = {
   Novo:
     "bg-blue-500/10 text-blue-400 border-blue-500/20",
 
   "Em contacto":
-    "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    "bg-accent/10 text-accent border-accent/25",
 
   Fechado:
     "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
 };
 
 const DEFAULT_STATUS_STYLE =
-  "bg-white/5 text-slate-400 border-white/10";
+  "bg-white/5 text-surface/70 border-white/10";
+
+// ==========================================
+// ACESSOS RÁPIDOS
+// ==========================================
 
 const QUICK_LINKS: QuickLink[] = [
   {
@@ -100,6 +131,10 @@ const QUICK_LINKS: QuickLink[] = [
   },
 ];
 
+// ==========================================
+// ESTADO INICIAL
+// ==========================================
+
 const EMPTY_DASHBOARD: DashboardData = {
   properties: [],
   leads: [],
@@ -107,9 +142,13 @@ const EMPTY_DASHBOARD: DashboardData = {
   pendingUsers: [],
 };
 
+// ==========================================
+// FUNÇÕES DE VALIDAÇÃO
+// ==========================================
+
 /**
- * Confirma se o valor recebido é
- * um objeto que pode ser inspecionado.
+ * Confirma se o valor recebido
+ * é um objeto que pode ser inspecionado.
  */
 function isRecord(
   value: unknown
@@ -162,8 +201,8 @@ function isDashboardLead(
 }
 
 /**
- * Valida o identificador de um
- * pedido de avaliação.
+ * Valida o identificador
+ * de um pedido de avaliação.
  */
 function isPendingEvaluation(
   value: unknown
@@ -175,8 +214,8 @@ function isPendingEvaluation(
 }
 
 /**
- * Valida o identificador de
- * um utilizador pendente.
+ * Valida o identificador
+ * de um utilizador pendente.
  */
 function isPendingUser(
   value: unknown
@@ -188,8 +227,8 @@ function isPendingUser(
 }
 
 /**
- * Converte uma resposta JSON numa
- * lista validada de elementos.
+ * Converte uma resposta JSON
+ * numa lista validada.
  */
 function parseArray<T>(
   value: unknown,
@@ -214,6 +253,8 @@ function parseArray<T>(
  * O endpoint das avaliações pendentes
  * poderá devolver um array ou um objeto
  * com a propriedade hasProfile.
+ *
+ * Mantemos a implementação existente.
  */
 function parsePendingEvaluations(
   value: unknown
@@ -237,26 +278,32 @@ function parsePendingEvaluations(
   );
 }
 
+// ==========================================
+// COMPONENTE STAT CARD
+// ==========================================
+
 /**
  * Apresenta um indicador estatístico
- * do painel administrativo.
+ * com a identidade visual oficial.
  */
 function StatCard({
   label,
   value,
   icon,
-  accent = "orange",
+  accent = "accent",
   loading,
 }: StatCardProps) {
   return (
-    <div className="flex items-start justify-between rounded-2xl border border-white/10 bg-slate-900 p-6">
+    <div className="group flex items-start justify-between rounded-2xl border border-white/10 bg-primary p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-accent/30 hover:shadow-lg hover:shadow-black/10">
+
+      {/* INDICADOR */}
       <div>
-        <p className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+        <p className="mb-2 text-xs font-semibold tracking-wider text-surface/65 uppercase">
           {label}
         </p>
 
         {loading ? (
-          <div className="h-8 w-14 animate-pulse rounded bg-white/5" />
+          <div className="h-8 w-14 animate-pulse rounded bg-white/10" />
         ) : (
           <p className="text-3xl font-black text-white">
             {value}
@@ -264,8 +311,9 @@ function StatCard({
         )}
       </div>
 
+      {/* ÍCONE */}
       <div
-        className={`shrink-0 rounded-xl border p-3 ${
+        className={`shrink-0 rounded-xl border p-3 transition-transform duration-300 group-hover:scale-105 ${
           ACCENT_CLASSES[accent]
         }`}
       >
@@ -274,6 +322,10 @@ function StatCard({
     </div>
   );
 }
+
+// ==========================================
+// OVERVIEW
+// ==========================================
 
 /**
  * Página principal do painel administrativo.
@@ -291,6 +343,10 @@ export default function Overview() {
 
   const userId = user?.userId;
 
+  // ========================================
+  // ESTADOS
+  // ========================================
+
   const [dashboard, setDashboard] =
     useState<DashboardData>(EMPTY_DASHBOARD);
 
@@ -300,12 +356,17 @@ export default function Overview() {
   const [error, setError] =
     useState<string>("");
 
+  // ========================================
+  // CARREGAMENTO DOS DADOS
+  // ========================================
+
   useEffect(() => {
     if (userId == null || !token) {
       return;
     }
 
-    const controller = new AbortController();
+    const controller =
+      new AbortController();
 
     const fetchAll = async (): Promise<void> => {
       setLoading(true);
@@ -319,8 +380,13 @@ export default function Overview() {
           signal: controller.signal,
         };
 
-        // Carrega os quatro conjuntos
-        // de dados em paralelo.
+        /**
+         * Carrega os quatro conjuntos
+         * de dados em paralelo.
+         *
+         * Os endpoints são mantidos
+         * nesta atualização visual.
+         */
         const [
           propertiesResponse,
           leadsResponse,
@@ -430,12 +496,13 @@ export default function Overview() {
     };
   }, [userId, token]);
 
+  // ========================================
+  // CONTAGEM DE IMÓVEIS
+  // ========================================
+
   /**
    * Conta os imóveis que não estão
    * explicitamente marcados como inativos.
-   *
-   * Confirmar a presença de isActive
-   * no DTO do Backend.
    */
   const activePropertiesCount =
     dashboard.properties.filter(
@@ -443,16 +510,26 @@ export default function Overview() {
         property.isActive !== false
     ).length;
 
+  // ========================================
+  // CONTAGEM DE LEADS
+  // ========================================
+
   /**
-   * Conta os leads com estado "Novo".
+   * Conta os leads com estado Novo.
    */
   const newLeadsCount =
     dashboard.leads.filter(
-      (lead) => lead.status === "Novo"
+      (lead) =>
+        lead.status === "Novo"
     ).length;
 
+  // ========================================
+  // LEADS RECENTES
+  // ========================================
+
   /**
-   * Obtém os cinco leads mais recentes.
+   * Obtém os cinco leads mais recentes,
+   * ordenados pela data de criação.
    */
   const recentLeads = [
     ...dashboard.leads,
@@ -477,24 +554,35 @@ export default function Overview() {
     })
     .slice(0, 5);
 
-  /**
-   * Nome apresentado no cabeçalho.
-   */
+  // ========================================
+  // NOME DO ADMINISTRADOR
+  // ========================================
+
   const firstName =
-    user?.userName?.trim().split(/\s+/)[0] ||
+    user?.userName
+      ?.trim()
+      .split(/\s+/)[0] ||
     "Admin";
+
+  // ========================================
+  // SESSÃO INDISPONÍVEL
+  // ========================================
 
   if (userId == null || !token) {
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="rounded-2xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
-        Não foi possível identificar a sessão
-        do administrador.
+        Não foi possível identificar
+        a sessão do administrador.
       </div>
     );
   }
+
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
 
   return (
     <div className="space-y-8">
@@ -508,34 +596,37 @@ export default function Overview() {
           Bem-vindo, {firstName}
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
-          Aqui está o que se passa na tua
-          plataforma hoje.
+        <p className="mt-1 text-sm text-surface/65">
+          Aqui está o que se passa
+          na tua plataforma hoje.
         </p>
       </div>
 
-      {/* ERROS */}
+      {/* =====================================
+          MENSAGEM DE ERRO
+         ===================================== */}
+
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
         >
           {error}
         </div>
       )}
 
       {/* =====================================
-          INDICADORES
+          INDICADORES PRINCIPAIS
          ===================================== */}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
-        {/* IMÓVEIS */}
+        {/* IMÓVEIS ATIVOS */}
         <StatCard
           label="Imóveis ativos"
           value={activePropertiesCount}
           loading={loading}
-          accent="orange"
+          accent="accent"
           icon={
             <svg
               className="h-5 w-5"
@@ -554,7 +645,7 @@ export default function Overview() {
           }
         />
 
-        {/* LEADS */}
+        {/* LEADS POR TRATAR */}
         <StatCard
           label="Leads por tratar"
           value={newLeadsCount}
@@ -578,12 +669,14 @@ export default function Overview() {
           }
         />
 
-        {/* AVALIAÇÕES */}
+        {/* AVALIAÇÕES PENDENTES */}
         <StatCard
           label="Avaliações pendentes"
-          value={dashboard.pendingEvaluations.length}
+          value={
+            dashboard.pendingEvaluations.length
+          }
           loading={loading}
-          accent="orange"
+          accent="accent"
           icon={
             <svg
               className="h-5 w-5"
@@ -602,7 +695,7 @@ export default function Overview() {
           }
         />
 
-        {/* UTILIZADORES */}
+        {/* UTILIZADORES POR APROVAR */}
         <StatCard
           label="Utilizadores por aprovar"
           value={dashboard.pendingUsers.length}
@@ -633,24 +726,35 @@ export default function Overview() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
-        {/* LEADS RECENTES */}
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 lg:col-span-2">
+        {/* =================================
+            LEADS RECENTES
+           ================================= */}
 
-          <div className="flex items-center justify-between border-b border-white/5 px-6 py-4">
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm lg:col-span-2">
+
+          {/* CABEÇALHO */}
+          <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+
             <h2 className="text-sm font-semibold text-white">
               Leads recentes
             </h2>
 
             <Link
               to="/admin/leads"
-              className="text-xs font-medium text-orange-400 hover:text-orange-300"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-accent transition-colors duration-300 hover:text-white"
             >
-              Ver todos →
+              Ver todos
+              <span aria-hidden="true">→</span>
             </Link>
           </div>
 
+          {/* CARREGAMENTO */}
           {loading ? (
-            <div className="space-y-3 p-6">
+            <div
+              role="status"
+              aria-label="A carregar leads recentes"
+              className="space-y-3 p-6"
+            >
               {[1, 2, 3].map((item) => (
                 <div
                   key={item}
@@ -659,11 +763,42 @@ export default function Overview() {
               ))}
             </div>
           ) : recentLeads.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500">
-              Ainda não há leads registados.
-            </p>
+
+            /* SEM LEADS */
+            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/25 bg-accent/10 text-accent">
+                <svg
+                  className="h-6 w-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="1.5"
+                    d="M8 10h8m-8 4h5m-9 6 3.5-3H18a3 3 0 003-3V6a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3h1"
+                  />
+                </svg>
+              </div>
+
+              <p className="text-sm font-semibold text-white">
+                Ainda não há leads registados
+              </p>
+
+              <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
+                Os contactos recebidos
+                através da plataforma
+                aparecerão nesta secção.
+              </p>
+            </div>
           ) : (
-            <div className="divide-y divide-white/5">
+
+            /* LISTAGEM */
+            <div className="divide-y divide-white/10">
+
               {recentLeads.map((lead) => {
                 const statusStyle =
                   LEAD_STATUS_STYLES[
@@ -673,20 +808,23 @@ export default function Overview() {
                 return (
                   <article
                     key={lead.inquiryId}
-                    className="flex items-center justify-between gap-4 px-6 py-4"
+                    className="flex items-center justify-between gap-4 px-6 py-4 transition-colors duration-300 hover:bg-white/5"
                   >
+                    {/* INFORMAÇÃO */}
                     <div className="min-w-0">
+
                       <p className="truncate text-sm font-medium text-white">
                         {lead.clientName}
                       </p>
 
-                      <p className="truncate text-xs text-slate-500">
+                      <p className="mt-1 truncate text-xs text-surface/65">
                         {lead.contact?.email ??
                           lead.message?.slice(0, 60) ??
                           "—"}
                       </p>
                     </div>
 
+                    {/* ESTADO */}
                     <span
                       className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${statusStyle}`}
                     >
@@ -703,7 +841,8 @@ export default function Overview() {
             ACESSOS RÁPIDOS
            ================================= */}
 
-        <div className="space-y-3 rounded-2xl border border-white/10 bg-slate-900 p-6">
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-primary p-6 shadow-sm">
+
           <h2 className="mb-2 text-sm font-semibold text-white">
             Acesso rápido
           </h2>
@@ -712,12 +851,12 @@ export default function Overview() {
             <Link
               key={link.to}
               to={link.to}
-              className="flex items-center justify-between rounded-xl border border-white/5 bg-white/5 px-4 py-3 text-sm text-slate-300 transition-all hover:bg-white/10 hover:text-white"
+              className="group flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-surface/80 transition-all duration-300 hover:border-accent/40 hover:bg-accent/10 hover:text-white"
             >
               {link.label}
 
               <svg
-                className="h-4 w-4"
+                className="h-4 w-4 text-surface/60 transition-all duration-300 group-hover:translate-x-1 group-hover:text-accent"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"

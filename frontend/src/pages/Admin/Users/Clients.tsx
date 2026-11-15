@@ -9,6 +9,9 @@ import { useAuth } from "../../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../../config/api";
 import { ROLES } from "../../../config/roles";
 
+// ==========================================
+// TIPOS
+// ==========================================
 
 type UserRole =
   | typeof ROLES.ADMIN
@@ -40,25 +43,36 @@ interface RoleBadgeProps {
   role?: string | null;
 }
 
+// ==========================================
+// CONFIGURAÇÃO DOS PERFIS
+// ==========================================
+
 const ROLE_LABELS: Record<UserRole, string> = {
   [ROLES.ADMIN]: "Administrador",
   [ROLES.CONSULTANT]: "Consultor",
   [ROLES.CLIENT]: "Cliente",
 };
 
+/**
+ * Identidade visual dos perfis:
+ *
+ * Administrador: cobre oficial
+ * Consultor: azul identificativo
+ * Cliente: neutro
+ */
 const ROLE_STYLES: Record<UserRole, string> = {
   [ROLES.ADMIN]:
-    "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    "border-accent/30 bg-accent/10 text-accent",
 
   [ROLES.CONSULTANT]:
-    "bg-blue-500/10 text-blue-400 border-blue-500/20",
+    "border-blue-500/25 bg-blue-500/10 text-blue-400",
 
   [ROLES.CLIENT]:
-    "bg-white/5 text-slate-400 border-white/10",
+    "border-white/15 bg-white/5 text-surface/75",
 };
 
 const DEFAULT_ROLE_STYLE =
-  "bg-white/5 text-slate-400 border-white/10";
+  "border-white/15 bg-white/5 text-surface/60";
 
 const ROLE_FILTER_OPTIONS: RoleFilter[] = [
   "Todos",
@@ -66,6 +80,10 @@ const ROLE_FILTER_OPTIONS: RoleFilter[] = [
   ROLES.CONSULTANT,
   ROLES.CLIENT,
 ];
+
+// ==========================================
+// FUNÇÕES AUXILIARES
+// ==========================================
 
 /**
  * Confirma se a role recebida corresponde
@@ -123,6 +141,10 @@ function isPlatformUser(
   );
 }
 
+/**
+ * Apresenta a data de registo
+ * no formato português.
+ */
 function formatDate(
   value?: string | null
 ): string {
@@ -141,6 +163,14 @@ function formatDate(
   });
 }
 
+// ==========================================
+// COMPONENTE ROLE BADGE
+// ==========================================
+
+/**
+ * Apresenta o perfil do utilizador
+ * com a respetiva identificação visual.
+ */
 function RoleBadge({
   role,
 }: RoleBadgeProps) {
@@ -156,12 +186,16 @@ function RoleBadge({
 
   return (
     <span
-      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style}`}
+      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${style}`}
     >
       {label}
     </span>
   );
 }
+
+// ==========================================
+// CLIENTES E UTILIZADORES
+// ==========================================
 
 export default function Clients() {
   const { user, token } = useAuth();
@@ -174,6 +208,10 @@ export default function Clients() {
    * as permissões no servidor.
    */
   const isAdmin = user?.role === ROLES.ADMIN;
+
+  // ========================================
+  // ESTADOS
+  // ========================================
 
   const [users, setUsers] =
     useState<PlatformUser[]>([]);
@@ -190,6 +228,14 @@ export default function Clients() {
   const [actioningId, setActioningId] =
     useState<number | null>(null);
 
+  // ========================================
+  // CARREGAR UTILIZADORES
+  // ========================================
+
+  /**
+   * Consulta os utilizadores registados
+   * na plataforma através da API.
+   */
   const fetchUsers = useCallback(
     async (
       signal?: AbortSignal
@@ -265,6 +311,10 @@ export default function Clients() {
     [token]
   );
 
+  // ========================================
+  // CARREGAMENTO INICIAL
+  // ========================================
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -274,6 +324,10 @@ export default function Clients() {
       controller.abort();
     };
   }, [fetchUsers]);
+
+  // ========================================
+  // ATIVAR / DESATIVAR UTILIZADOR
+  // ========================================
 
   /**
    * Altera o estado ativo de uma conta.
@@ -344,6 +398,10 @@ export default function Clients() {
     }
   };
 
+  // ========================================
+  // APROVAR UTILIZADOR
+  // ========================================
+
   /**
    * Aprova uma conta que se encontra
    * pendente de aprovação.
@@ -407,6 +465,10 @@ export default function Clients() {
     }
   };
 
+  // ========================================
+  // FILTRAR UTILIZADORES
+  // ========================================
+
   /**
    * Filtra os utilizadores pelo papel
    * textual devolvido pela API.
@@ -423,17 +485,25 @@ export default function Clients() {
     );
   }, [users, roleFilter]);
 
+  // ========================================
+  // SESSÃO INDISPONÍVEL
+  // ========================================
+
   if (!token) {
     return (
       <div
         role="alert"
-        className="rounded-xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="rounded-xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         É necessário iniciar sessão para
         consultar os utilizadores.
       </div>
     );
   }
+
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
 
   return (
     <div className="space-y-6">
@@ -447,7 +517,7 @@ export default function Clients() {
           Clientes e Utilizadores
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-surface/65">
           {users.length}{" "}
           {users.length === 1
             ? "utilizador registado"
@@ -479,10 +549,10 @@ export default function Clients() {
               aria-pressed={
                 roleFilter === role
               }
-              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+              className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
                 roleFilter === role
-                  ? "border-orange-500 bg-orange-500 text-white"
-                  : "border-white/10 bg-white/5 text-slate-400 hover:border-white/30"
+                  ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
+                  : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
               }`}
             >
               {label}
@@ -498,7 +568,7 @@ export default function Clients() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
         >
           {error}
         </div>
@@ -508,13 +578,14 @@ export default function Clients() {
           LISTAGEM DE UTILIZADORES
          ===================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
 
+        {/* CARREGAMENTO */}
         {loading ? (
           <div
             role="status"
             aria-label="A carregar utilizadores"
-            className="space-y-2 p-6"
+            className="space-y-3 p-6"
           >
             {[1, 2, 3, 4].map((item) => (
               <div
@@ -524,47 +595,66 @@ export default function Clients() {
             ))}
           </div>
         ) : filteredUsers.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            Nenhum utilizador encontrado
-            para este filtro.
-          </p>
+
+          /* SEM UTILIZADORES */
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-2xl text-accent">
+              ♙
+            </div>
+
+            <p className="text-sm font-semibold text-white">
+              Nenhum utilizador encontrado
+            </p>
+
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
+              Não existem utilizadores
+              associados ao filtro selecionado.
+            </p>
+          </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-white/10">
 
             {filteredUsers.map((targetUser) => (
               <article
                 key={targetUser.userId}
-                className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-center md:gap-6"
+                className="flex flex-col gap-3 px-6 py-5 transition-colors duration-300 hover:bg-white/5 md:flex-row md:items-center md:gap-6"
               >
-                {/* INFORMAÇÃO */}
+                {/* =================================
+                    INFORMAÇÃO DO UTILIZADOR
+                   ================================= */}
+
                 <div className="min-w-0 flex-1">
 
                   {/* NOME E ESTADOS */}
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
 
-                    <p className="truncate text-sm font-medium text-white">
+                    <p className="truncate text-sm font-semibold text-white">
                       {targetUser.fullName}
                     </p>
 
+                    {/* PERFIL */}
                     <RoleBadge
                       role={targetUser.role}
                     />
 
+                    {/* PENDENTE */}
                     {!targetUser.isApproved && (
-                      <span className="rounded-full border border-yellow-500/20 bg-yellow-500/10 px-2 py-0.5 text-[10px] font-semibold text-yellow-400">
+                      <span className="rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold text-accent">
                         Pendente
                       </span>
                     )}
 
+                    {/* INATIVO */}
                     {!targetUser.isActive && (
-                      <span className="rounded-full border border-red-500/20 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-400">
+                      <span className="rounded-full border border-red-500/25 bg-red-500/10 px-2.5 py-1 text-[10px] font-semibold text-red-400">
                         Inativo
                       </span>
                     )}
                   </div>
 
                   {/* CONTACTOS */}
-                  <p className="truncate text-xs text-slate-500">
+                  <p className="truncate text-xs text-surface/70">
                     {targetUser.email}
 
                     {targetUser.phone
@@ -573,9 +663,11 @@ export default function Clients() {
                   </p>
 
                   {/* DATA DE REGISTO */}
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-2 text-[11px] text-surface/50">
                     Registado em{" "}
-                    {formatDate(targetUser.createdAt)}
+                    {formatDate(
+                      targetUser.createdAt
+                    )}
                   </p>
                 </div>
 
@@ -584,7 +676,7 @@ export default function Clients() {
                    ================================= */}
 
                 {isAdmin && (
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
 
                     {/* APROVAR */}
                     {!targetUser.isApproved && (
@@ -596,7 +688,7 @@ export default function Clients() {
                           )
                         }
                         disabled={actioningId !== null}
-                        className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-400 transition-all hover:bg-emerald-500/20 disabled:opacity-50"
+                        className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400 transition-all duration-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {actioningId === targetUser.userId
                           ? "A processar..."
@@ -621,10 +713,10 @@ export default function Clients() {
                           ? "Não podes desativar a tua própria conta aqui."
                           : ""
                       }
-                      className={`rounded-lg border px-3 py-1.5 text-xs transition-all disabled:opacity-50 ${
+                      className={`rounded-lg border px-3 py-2 text-xs font-medium transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${
                         targetUser.isActive
-                          ? "border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20"
-                          : "border-emerald-500/20 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
+                          ? "border-red-500/25 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                          : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20"
                       }`}
                     >
                       {targetUser.isActive

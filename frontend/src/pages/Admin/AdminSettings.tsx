@@ -16,6 +16,10 @@ import { useAuth } from "../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../config/api";
 import { ROLES } from "../../config/roles";
 
+// ==========================================
+// INTERFACES
+// ==========================================
+
 interface SectionProps {
   title: string;
   description?: string;
@@ -71,6 +75,10 @@ interface RoleBadgeProps {
   roleId?: number | null;
 }
 
+// ==========================================
+// CONSTANTES
+// ==========================================
+
 const EMPTY_FEEDBACK: FeedbackState = {
   message: "",
   type: "",
@@ -90,29 +98,39 @@ const EMPTY_CONSULTANT: ConsultantForm = {
 
 const MAX_PHOTO_SIZE = 2 * 1024 * 1024;
 
+// ==========================================
+// COMPONENTE SECTION
+// ==========================================
+
 function Section({
   title,
   description,
   children,
 }: SectionProps) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
-      <div className="border-b border-white/5 px-6 py-4">
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-primary">
+      <div className="border-b border-white/10 px-6 py-4">
         <h2 className="text-sm font-semibold text-white">
           {title}
         </h2>
 
         {description && (
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-surface/60">
             {description}
           </p>
         )}
       </div>
 
-      <div className="p-6">{children}</div>
+      <div className="p-6">
+        {children}
+      </div>
     </section>
   );
 }
+
+// ==========================================
+// COMPONENTE FIELD
+// ==========================================
 
 function Field({
   id,
@@ -128,7 +146,7 @@ function Field({
     <div>
       <label
         htmlFor={id}
-        className="mb-1.5 block text-xs font-medium text-slate-400"
+        className="mb-1.5 block text-xs font-medium text-surface/75"
       >
         {label}
       </label>
@@ -140,17 +158,21 @@ function Field({
         onChange={onChange}
         placeholder={placeholder}
         required={required}
-        className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+        className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-surface/35 transition-colors focus:border-accent focus:ring-1 focus:ring-accent/20 focus:outline-none"
       />
 
       {hint && (
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-xs text-surface/45">
           {hint}
         </p>
       )}
     </div>
   );
 }
+
+// ==========================================
+// COMPONENTE FEEDBACK
+// ==========================================
 
 function Feedback({
   message,
@@ -173,6 +195,10 @@ function Feedback({
   );
 }
 
+// ==========================================
+// COMPONENTE ROLE BADGE
+// ==========================================
+
 /**
  * Mostra a role textual quando existe.
  *
@@ -187,12 +213,12 @@ function RoleBadge({
   let label = "Desconhecido";
 
   let color =
-    "bg-white/5 text-slate-400 border-white/10";
+    "bg-white/5 text-surface/75 border-white/10";
 
   if (role === ROLES.ADMIN) {
     label = "Admin";
     color =
-      "bg-orange-500/10 text-orange-400 border-orange-500/20";
+      "bg-accent/10 text-accent border-accent/25";
   } else if (role === ROLES.CONSULTANT) {
     label = "Consultor";
     color =
@@ -214,6 +240,10 @@ function RoleBadge({
   );
 }
 
+// ==========================================
+// VALIDAÇÃO DE UTILIZADORES
+// ==========================================
+
 function isPendingUser(
   value: unknown
 ): value is PendingUser {
@@ -230,16 +260,28 @@ function isPendingUser(
   return (
     typeof item.userId === "number" &&
     typeof item.email === "string" &&
-    (item.fullName == null ||
-      typeof item.fullName === "string") &&
-    (item.name == null ||
-      typeof item.name === "string") &&
-    (item.role == null ||
-      typeof item.role === "string") &&
-    (item.usersRoleId == null ||
-      typeof item.usersRoleId === "number")
+    (
+      item.fullName == null ||
+      typeof item.fullName === "string"
+    ) &&
+    (
+      item.name == null ||
+      typeof item.name === "string"
+    ) &&
+    (
+      item.role == null ||
+      typeof item.role === "string"
+    ) &&
+    (
+      item.usersRoleId == null ||
+      typeof item.usersRoleId === "number"
+    )
   );
 }
+
+// ==========================================
+// FUNÇÃO AUXILIAR
+// ==========================================
 
 function getErrorMessage(
   error: unknown,
@@ -250,11 +292,19 @@ function getErrorMessage(
     : fallback;
 }
 
+// ==========================================
+// ADMIN SETTINGS
+// ==========================================
+
 export default function AdminSettings() {
   const { user, token } = useAuth();
 
   const userId = user?.userId;
-  const isAdmin = user?.role === ROLES.ADMIN;
+  const isAdmin = user?.usersRoleId === 1;
+
+  // ========================================
+  // ESTADOS - PERFIL
+  // ========================================
 
   const [profileData, setProfileData] =
     useState<ProfileForm>({
@@ -268,14 +318,24 @@ export default function AdminSettings() {
   const [profileLoading, setProfileLoading] =
     useState<boolean>(false);
 
+  // ========================================
+  // ESTADOS - PASSWORD
+  // ========================================
+
   const [passwordData, setPasswordData] =
-    useState<PasswordForm>({ ...EMPTY_PASSWORD });
+    useState<PasswordForm>({
+      ...EMPTY_PASSWORD,
+    });
 
   const [passwordFeedback, setPasswordFeedback] =
     useState<FeedbackState>(EMPTY_FEEDBACK);
 
   const [passwordLoading, setPasswordLoading] =
     useState<boolean>(false);
+
+  // ========================================
+  // ESTADOS - FOTOGRAFIA
+  // ========================================
 
   const [photoPreview, setPhotoPreview] =
     useState<string | null>(null);
@@ -285,6 +345,10 @@ export default function AdminSettings() {
 
   const photoInputRef =
     useRef<HTMLInputElement | null>(null);
+
+  // ========================================
+  // ESTADOS - UTILIZADORES PENDENTES
+  // ========================================
 
   const [pendingUsers, setPendingUsers] =
     useState<PendingUser[]>([]);
@@ -298,6 +362,10 @@ export default function AdminSettings() {
   const [actioningId, setActioningId] =
     useState<number | null>(null);
 
+  // ========================================
+  // ESTADOS - NOVO CONSULTOR
+  // ========================================
+
   const [newConsultant, setNewConsultant] =
     useState<ConsultantForm>({
       ...EMPTY_CONSULTANT,
@@ -306,12 +374,18 @@ export default function AdminSettings() {
   const [
     newConsultantFeedback,
     setNewConsultantFeedback,
-  ] = useState<FeedbackState>(EMPTY_FEEDBACK);
+  ] = useState<FeedbackState>(
+    EMPTY_FEEDBACK
+  );
 
   const [
     newConsultantLoading,
     setNewConsultantLoading,
   ] = useState<boolean>(false);
+
+  // ========================================
+  // SINCRONIZAR PERFIL
+  // ========================================
 
   /**
    * Sincroniza os campos locais quando
@@ -323,6 +397,10 @@ export default function AdminSettings() {
       userName: user?.userName ?? "",
     });
   }, [user?.email, user?.userName]);
+
+  // ========================================
+  // CARREGAR UTILIZADORES PENDENTES
+  // ========================================
 
   const fetchUsers = useCallback(
     async (
@@ -370,7 +448,7 @@ export default function AdminSettings() {
           );
         }
 
-        // Não incluímos administradores quando
+        // Não inclui administradores quando
         // a role textual permite identificá-los.
         setPendingUsers(
           data.filter(
@@ -401,8 +479,13 @@ export default function AdminSettings() {
     [token, isAdmin]
   );
 
+  // ========================================
+  // CARREGAMENTO INICIAL
+  // ========================================
+
   useEffect(() => {
-    const controller = new AbortController();
+    const controller =
+      new AbortController();
 
     void fetchUsers(controller.signal);
 
@@ -410,6 +493,10 @@ export default function AdminSettings() {
       controller.abort();
     };
   }, [fetchUsers]);
+
+  // ========================================
+  // ALTERAR FOTOGRAFIA
+  // ========================================
 
   const handlePhotoChange = (
     event: ChangeEvent<HTMLInputElement>
@@ -422,7 +509,8 @@ export default function AdminSettings() {
 
     if (!file.type.startsWith("image/")) {
       setPhotoFeedback({
-        message: "Selecione um ficheiro de imagem.",
+        message:
+          "Selecione um ficheiro de imagem.",
         type: "error",
       });
 
@@ -474,6 +562,10 @@ export default function AdminSettings() {
     reader.readAsDataURL(file);
   };
 
+  // ========================================
+  // GUARDAR PERFIL
+  // ========================================
+
   const handleProfileSave = async (
     event: FormEvent<HTMLFormElement>
   ): Promise<void> => {
@@ -522,7 +614,8 @@ export default function AdminSettings() {
       }
 
       setProfileFeedback({
-        message: "Perfil atualizado com sucesso.",
+        message:
+          "Perfil atualizado com sucesso.",
         type: "success",
       });
 
@@ -539,6 +632,10 @@ export default function AdminSettings() {
       setProfileLoading(false);
     }
   };
+
+  // ========================================
+  // ALTERAR PASSWORD
+  // ========================================
 
   const handlePasswordSave = async (
     event: FormEvent<HTMLFormElement>
@@ -560,7 +657,8 @@ export default function AdminSettings() {
 
     if (!passwordData.oldPassword) {
       setPasswordFeedback({
-        message: "Introduza a password atual.",
+        message:
+          "Introduza a password atual.",
         type: "error",
       });
 
@@ -572,7 +670,8 @@ export default function AdminSettings() {
       passwordData.confirmPassword
     ) {
       setPasswordFeedback({
-        message: "As passwords não coincidem.",
+        message:
+          "As passwords não coincidem.",
         type: "error",
       });
 
@@ -581,7 +680,8 @@ export default function AdminSettings() {
 
     if (passwordData.newPassword.length < 8) {
       setPasswordFeedback({
-        message: "Mínimo de 8 caracteres.",
+        message:
+          "Mínimo de 8 caracteres.",
         type: "error",
       });
 
@@ -600,8 +700,10 @@ export default function AdminSettings() {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            oldPassword: passwordData.oldPassword,
-            newPassword: passwordData.newPassword,
+            oldPassword:
+              passwordData.oldPassword,
+            newPassword:
+              passwordData.newPassword,
           }),
         }
       );
@@ -614,11 +716,14 @@ export default function AdminSettings() {
       }
 
       setPasswordFeedback({
-        message: "Password alterada com sucesso.",
+        message:
+          "Password alterada com sucesso.",
         type: "success",
       });
 
-      setPasswordData({ ...EMPTY_PASSWORD });
+      setPasswordData({
+        ...EMPTY_PASSWORD,
+      });
     } catch (error: unknown) {
       setPasswordFeedback({
         message: getErrorMessage(
@@ -632,10 +737,18 @@ export default function AdminSettings() {
     }
   };
 
+  // ========================================
+  // APROVAR UTILIZADOR
+  // ========================================
+
   const handleApproveUser = async (
     targetUserId: number
   ): Promise<void> => {
-    if (!token || !isAdmin || actioningId !== null) {
+    if (
+      !token ||
+      !isAdmin ||
+      actioningId !== null
+    ) {
       return;
     }
 
@@ -662,7 +775,8 @@ export default function AdminSettings() {
 
       setPendingUsers((current) =>
         current.filter(
-          (item) => item.userId !== targetUserId
+          (item) =>
+            item.userId !== targetUserId
         )
       );
     } catch (error: unknown) {
@@ -677,10 +791,18 @@ export default function AdminSettings() {
     }
   };
 
+  // ========================================
+  // DESATIVAR UTILIZADOR
+  // ========================================
+
   const handleDeactivateUser = async (
     targetUserId: number
   ): Promise<void> => {
-    if (!token || !isAdmin || actioningId !== null) {
+    if (
+      !token ||
+      !isAdmin ||
+      actioningId !== null
+    ) {
       return;
     }
 
@@ -713,7 +835,8 @@ export default function AdminSettings() {
 
       setPendingUsers((current) =>
         current.filter(
-          (item) => item.userId !== targetUserId
+          (item) =>
+            item.userId !== targetUserId
         )
       );
     } catch (error: unknown) {
@@ -727,6 +850,10 @@ export default function AdminSettings() {
       setActioningId(null);
     }
   };
+
+  // ========================================
+  // ADICIONAR CONSULTOR
+  // ========================================
 
   const handleAddConsultant = async (
     event: FormEvent<HTMLFormElement>
@@ -779,7 +906,8 @@ export default function AdminSettings() {
             fullName: name,
             userName: email.split("@")[0],
             email,
-            password: newConsultant.password,
+            password:
+              newConsultant.password,
           }),
         }
       );
@@ -797,7 +925,9 @@ export default function AdminSettings() {
         type: "success",
       });
 
-      setNewConsultant({ ...EMPTY_CONSULTANT });
+      setNewConsultant({
+        ...EMPTY_CONSULTANT,
+      });
 
       await fetchUsers();
     } catch (error: unknown) {
@@ -813,11 +943,15 @@ export default function AdminSettings() {
     }
   };
 
+  // ========================================
+  // SESSÃO INVÁLIDA
+  // ========================================
+
   if (userId == null || !token) {
     return (
       <div
         role="alert"
-        className="max-w-2xl rounded-2xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="max-w-2xl rounded-2xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         Não foi possível identificar a sessão
         do utilizador.
@@ -825,16 +959,23 @@ export default function AdminSettings() {
     );
   }
 
+  // ========================================
+  // RENDERIZAÇÃO
+  // ========================================
+
   return (
     <div className="max-w-2xl space-y-6">
 
-      {/* CABEÇALHO */}
+      {/* =====================================
+          CABEÇALHO
+         ===================================== */}
+
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-white">
           Definições
         </h1>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-surface/60">
           Gira o seu perfil, credenciais e
           utilizadores da plataforma.
         </p>
@@ -849,7 +990,9 @@ export default function AdminSettings() {
         description="Imagem visível no painel. Máximo 2 MB."
       >
         <div className="flex items-center gap-6">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-slate-800">
+
+          {/* IMAGEM */}
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/10">
             {photoPreview ? (
               <img
                 src={photoPreview}
@@ -857,7 +1000,7 @@ export default function AdminSettings() {
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="text-2xl font-black text-slate-500">
+              <span className="text-2xl font-black text-surface/60">
                 {user?.userName
                   ?.charAt(0)
                   .toUpperCase() ?? "A"}
@@ -865,8 +1008,9 @@ export default function AdminSettings() {
             )}
           </div>
 
+          {/* SELECIONAR FOTOGRAFIA */}
           <div>
-            <label className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10">
+            <label className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-surface/80 transition-colors hover:border-accent/40 hover:bg-accent/10">
               Escolher imagem
 
               <input
@@ -931,7 +1075,7 @@ export default function AdminSettings() {
           <button
             type="submit"
             disabled={profileLoading}
-            className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+            className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-white hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {profileLoading
               ? "A guardar..."
@@ -1004,7 +1148,7 @@ export default function AdminSettings() {
           <button
             type="submit"
             disabled={passwordLoading}
-            className="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+            className="rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-white hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {passwordLoading
               ? "A alterar..."
@@ -1022,14 +1166,17 @@ export default function AdminSettings() {
           title="Gestão de consultores"
           description="Adicione utilizadores e gira o acesso à plataforma."
         >
-          {/* REGISTO */}
+          {/* =================================
+              REGISTAR CONSULTOR
+             ================================= */}
+
           <form
             onSubmit={(event) =>
               void handleAddConsultant(event)
             }
-            className="mb-6 space-y-3 border-b border-white/5 pb-6"
+            className="mb-6 space-y-3 border-b border-white/10 pb-6"
           >
-            <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
+            <p className="text-xs font-semibold tracking-wider text-surface/75 uppercase">
               Adicionar consultor
             </p>
 
@@ -1078,12 +1225,15 @@ export default function AdminSettings() {
               required
             />
 
-            <Feedback {...newConsultantFeedback} />
+            <Feedback
+              {...newConsultantFeedback}
+            />
 
+            {/* BOTÃO ADICIONAR */}
             <button
               type="submit"
               disabled={newConsultantLoading}
-              className="rounded-xl bg-white/10 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-white/20 disabled:opacity-50"
+              className="rounded-xl border border-accent/40 bg-accent/10 px-5 py-2.5 text-sm font-medium text-accent transition-all hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {newConsultantLoading
                 ? "A adicionar..."
@@ -1091,12 +1241,16 @@ export default function AdminSettings() {
             </button>
           </form>
 
-          {/* UTILIZADORES PENDENTES */}
+          {/* =================================
+              UTILIZADORES PENDENTES
+             ================================= */}
+
           <div>
-            <p className="mb-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+            <p className="mb-3 text-xs font-semibold tracking-wider text-surface/75 uppercase">
               Utilizadores pendentes de aprovação
             </p>
 
+            {/* ERROS */}
             {usersError && (
               <p
                 role="alert"
@@ -1106,6 +1260,7 @@ export default function AdminSettings() {
               </p>
             )}
 
+            {/* CARREGAMENTO */}
             {usersLoading ? (
               <div className="space-y-2">
                 {[1, 2].map((item) => (
@@ -1116,69 +1271,78 @@ export default function AdminSettings() {
                 ))}
               </div>
             ) : pendingUsers.length === 0 ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-surface/60">
                 Nenhum utilizador pendente.
               </p>
             ) : (
               <div className="space-y-2">
-                {pendingUsers.map((pendingUser) => (
-                  <div
-                    key={pendingUser.userId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/5 px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-white">
-                          {pendingUser.fullName ??
-                            pendingUser.name ??
-                            "Sem nome"}
-                        </span>
 
-                        <RoleBadge
-                          role={pendingUser.role}
-                          roleId={
-                            pendingUser.usersRoleId
-                          }
-                        />
+                {pendingUsers.map(
+                  (pendingUser) => (
+                    <div
+                      key={pendingUser.userId}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
+                    >
+                      {/* DADOS DO UTILIZADOR */}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+
+                          <span className="text-sm font-medium text-white">
+                            {pendingUser.fullName ??
+                              pendingUser.name ??
+                              "Sem nome"}
+                          </span>
+
+                          <RoleBadge
+                            role={pendingUser.role}
+                            roleId={
+                              pendingUser.usersRoleId
+                            }
+                          />
+                        </div>
+
+                        <p className="truncate text-xs text-surface/60">
+                          {pendingUser.email}
+                        </p>
                       </div>
 
-                      <p className="truncate text-xs text-slate-500">
-                        {pendingUser.email}
-                      </p>
-                    </div>
+                      {/* AÇÕES */}
+                      <div className="flex items-center gap-2">
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleApproveUser(
-                            pendingUser.userId
-                          )
-                        }
-                        disabled={actioningId !== null}
-                        className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-400 transition-all hover:bg-emerald-500/20 disabled:opacity-50"
-                      >
-                        {actioningId ===
-                        pendingUser.userId
-                          ? "A processar..."
-                          : "Aprovar"}
-                      </button>
+                        {/* APROVAR */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleApproveUser(
+                              pendingUser.userId
+                            )
+                          }
+                          disabled={actioningId !== null}
+                          className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-400 transition-all hover:bg-emerald-500/20 disabled:opacity-50"
+                        >
+                          {actioningId ===
+                          pendingUser.userId
+                            ? "A processar..."
+                            : "Aprovar"}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDeactivateUser(
-                            pendingUser.userId
-                          )
-                        }
-                        disabled={actioningId !== null}
-                        className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-400 transition-all hover:bg-red-500/20 disabled:opacity-50"
-                      >
-                        Rejeitar
-                      </button>
+                        {/* REJEITAR */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDeactivateUser(
+                              pendingUser.userId
+                            )
+                          }
+                          disabled={actioningId !== null}
+                          className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs text-red-400 transition-all hover:bg-red-500/20 disabled:opacity-50"
+                        >
+                          Rejeitar
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                )}
               </div>
             )}
           </div>

@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -8,7 +7,6 @@ import {
 
 import { useAuth } from "../../../context/useAuth";
 import { API_BASE_URL as API_BASE } from "../../../config/api";
-import { ROLES } from "../../../config/roles";
 
 // ==========================================
 // TIPOS
@@ -27,13 +25,15 @@ interface LeadContact {
 }
 
 interface Lead {
-  inquiryId: number;
+  leadId: number;
+  realEstateId: number | null;
+  consultantId: number | null;
   clientName: string;
+  email: string;
+  phone: string;
+  message: string;
   status: string;
-  consultantId?: number | null;
-  contact?: LeadContact | null;
-  message?: string | null;
-  createdAt?: string | null;
+  createdAt: string;
 }
 
 interface StatusBadgeProps {
@@ -63,16 +63,26 @@ const FILTER_OPTIONS: LeadFilter[] = [
   ...STATUS_OPTIONS,
 ];
 
+/**
+ * Cores dos estados.
+ *
+ * Novo: azul, para identificar contactos novos.
+ * Em contacto: cobre oficial da marca.
+ * Fechado: verde, indicando conclusão.
+ */
 const STATUS_STYLES: Record<LeadStatus, string> = {
-  Novo: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+  Novo:
+    "border-blue-500/25 bg-blue-500/10 text-blue-400",
+
   "Em contacto":
-    "bg-orange-500/10 text-orange-400 border-orange-500/20",
+    "border-accent/30 bg-accent/10 text-accent",
+
   Fechado:
-    "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
 };
 
 const DEFAULT_STATUS_STYLE =
-  "bg-white/5 text-slate-400 border-white/10";
+  "border-white/15 bg-white/5 text-surface/60";
 
 // ==========================================
 // VALIDAR ESTADO
@@ -109,9 +119,11 @@ function isLead(value: unknown): value is Lead {
   const item = value as Record<string, unknown>;
 
   return (
-    typeof item.inquiryId === "number" &&
+    typeof item.leadId === "number" &&
     typeof item.clientName === "string" &&
-    typeof item.status === "string"
+    typeof item.status === "string" &&
+    typeof item.email === "string" &&
+    typeof item.phone === "string"
   );
 }
 
@@ -170,7 +182,7 @@ export default function Leads() {
    * Verifica se o utilizador autenticado
    * possui o papel de administrador.
    */
-  const isAdmin = user?.role === ROLES.ADMIN;
+  const isAdmin = user?.usersRoleId === 1;
 
   // ========================================
   // ESTADOS
@@ -197,7 +209,13 @@ export default function Leads() {
 
   const fetchLeads = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
-      if (!token) {
+      if (!token || user?.userId == null) {
+        setLeads([]);
+
+        setError(
+          "Não foi possível identificar o utilizador autenticado."
+        );
+
         setLoading(false);
         return;
       }
@@ -207,8 +225,9 @@ export default function Leads() {
 
       try {
         const response = await fetch(
-          `${API_BASE}/leads`,
+          `${API_BASE}/leads/consultant/${user.userId}`,
           {
+            method: "GET",
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -218,7 +237,7 @@ export default function Leads() {
 
         if (!response.ok) {
           throw new Error(
-            "Não foi possível carregar os leads."
+            `Não foi possível carregar os leads. HTTP ${response.status}`
           );
         }
 
@@ -262,7 +281,7 @@ export default function Leads() {
         }
       }
     },
-    [token]
+    [token, user?.userId]
   );
 
   // ========================================
@@ -323,7 +342,7 @@ export default function Leads() {
 
       setLeads((current) =>
         current.map((lead) =>
-          lead.inquiryId === leadId
+          lead.leadId === leadId
             ? {
                 ...lead,
                 status: newStatus,
@@ -393,7 +412,7 @@ export default function Leads() {
 
       setLeads((current) =>
         current.map((lead) =>
-          lead.inquiryId === leadId
+          lead.leadId === leadId
             ? {
                 ...lead,
                 consultantId: user.userId,
@@ -465,7 +484,7 @@ export default function Leads() {
     return (
       <div
         role="alert"
-        className="rounded-xl border border-white/10 bg-slate-900 p-6 text-sm text-slate-300"
+        className="rounded-xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         É necessário iniciar sessão para
         gerir os leads.
@@ -480,14 +499,17 @@ export default function Leads() {
   return (
     <div className="space-y-6">
 
-      {/* CABEÇALHO */}
+      {/* =====================================
+          CABEÇALHO
+         ===================================== */}
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">
             Leads
           </h1>
 
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-surface/65">
             {leads.length}{" "}
             {leads.length === 1
               ? "lead"
@@ -515,16 +537,16 @@ export default function Leads() {
             aria-pressed={
               activeFilter === status
             }
-            className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all ${
+            className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
               activeFilter === status
-                ? "border-orange-500 bg-orange-500 text-white"
-                : "border-white/10 bg-white/5 text-slate-400 hover:border-white/30"
+                ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
+                : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
             }`}
           >
             {status}
 
             {status !== "Todos" && (
-              <span className="ml-1.5 opacity-70">
+              <span className="ml-1.5 opacity-75">
                 ({counts[status]})
               </span>
             )}
@@ -539,7 +561,7 @@ export default function Leads() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
         >
           {error}
         </div>
@@ -549,13 +571,14 @@ export default function Leads() {
           LISTAGEM DE LEADS
          ===================================== */}
 
-      <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
 
+        {/* CARREGAMENTO */}
         {loading ? (
           <div
             role="status"
             aria-label="A carregar leads"
-            className="space-y-2 p-6"
+            className="space-y-3 p-6"
           >
             {[1, 2, 3, 4].map((item) => (
               <div
@@ -565,23 +588,44 @@ export default function Leads() {
             ))}
           </div>
         ) : filteredLeads.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">
-            Nenhum lead encontrado para este filtro.
-          </p>
+
+          /* =================================
+              SEM LEADS
+             ================================= */
+
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-2xl text-accent">
+              ✉
+            </div>
+
+            <p className="text-sm font-semibold text-white">
+              Nenhum lead encontrado
+            </p>
+
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
+              Ainda não existem leads
+              associados ao filtro selecionado.
+            </p>
+          </div>
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-white/10">
 
             {filteredLeads.map((lead) => (
               <article
-                key={lead.inquiryId}
-                className="flex flex-col gap-3 px-6 py-4 md:flex-row md:items-center md:gap-6"
+                key={lead.leadId}
+                className="flex flex-col gap-3 px-6 py-5 transition-colors duration-300 hover:bg-white/5 md:flex-row md:items-center md:gap-6"
               >
-                {/* INFORMAÇÃO PRINCIPAL */}
+                {/* =================================
+                    INFORMAÇÃO PRINCIPAL
+                   ================================= */}
+
                 <div className="min-w-0 flex-1">
 
                   {/* NOME E ESTADO */}
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-medium text-white">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+
+                    <p className="truncate text-sm font-semibold text-white">
                       {lead.clientName}
                     </p>
 
@@ -589,32 +633,33 @@ export default function Leads() {
                       status={lead.status}
                     />
 
+                    {/* LEAD SEM CONSULTOR */}
                     {lead.consultantId == null && (
-                      <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                      <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-surface/60">
                         Sem consultor
                       </span>
                     )}
                   </div>
 
                   {/* CONTACTOS */}
-                  <p className="truncate text-xs text-slate-500">
-                    {lead.contact?.email ?? "—"}
+                  <p className="truncate text-xs text-surface/70">
+                    {lead.email || "—"}
 
-                    {lead.contact?.phoneNumber
-                      ? ` · ${lead.contact.phoneNumber}`
+                    {lead.phone
+                      ? ` · ${lead.phone}`
                       : ""}
                   </p>
 
                   {/* MENSAGEM */}
                   {lead.message && (
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-surface/65">
                       {lead.message}
                     </p>
                   )}
 
                   {/* DATA */}
                   {lead.createdAt && (
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-2 text-[11px] text-surface/50">
                       {formatDate(
                         lead.createdAt
                       )}
@@ -626,7 +671,7 @@ export default function Leads() {
                     AÇÕES
                    ================================= */}
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
 
                   {/* ALTERAR ESTADO */}
                   <select
@@ -637,14 +682,14 @@ export default function Leads() {
 
                       if (isLeadStatus(newStatus)) {
                         void handleStatusChange(
-                          lead.inquiryId,
+                          lead.leadId,
                           newStatus
                         );
                       }
                     }}
                     disabled={updatingId !== null}
                     aria-label={`Alterar estado de ${lead.clientName}`}
-                    className="rounded-lg border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-orange-500 focus:outline-none disabled:opacity-50"
+                    className="rounded-lg border border-white/15 bg-primary px-3 py-2 text-xs text-white transition-colors duration-300 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {!isLeadStatus(lead.status) && (
                       <option value={lead.status}>
@@ -662,20 +707,23 @@ export default function Leads() {
                     ))}
                   </select>
 
-                  {/* ATRIBUIR AO ADMINISTRADOR */}
+                  {/* =================================
+                      ATRIBUIR AO ADMINISTRADOR
+                     ================================= */}
+
                   {isAdmin &&
                     lead.consultantId == null && (
                       <button
                         type="button"
                         onClick={() =>
                           void handleAssignToMe(
-                            lead.inquiryId
+                            lead.leadId
                           )
                         }
                         disabled={updatingId !== null}
-                        className="whitespace-nowrap rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 transition-all hover:bg-white/10 disabled:opacity-50"
+                        className="whitespace-nowrap rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-medium text-accent transition-all duration-300 hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {updatingId === lead.inquiryId
+                        {updatingId === lead.leadId
                           ? "A atribuir..."
                           : "Atribuir a mim"}
                       </button>
