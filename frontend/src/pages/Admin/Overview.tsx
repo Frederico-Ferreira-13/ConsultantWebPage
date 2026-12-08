@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { Link } from "react-router-dom";
 
-import { useAuth } from "../../context/useAuth";
+import { useAuth } from "../../features/auth/hooks/useAuth";
 import { API_BASE_URL as API_BASE } from "../../config/api";
 
 // ==========================================
@@ -15,15 +15,10 @@ type StatAccent = "accent" | "blue" | "red";
 
 interface StatCardProps {
   label: string;
-  value: number;
+  value: number | null;
   icon: ReactNode;
   accent?: StatAccent;
   loading: boolean;
-}
-
-interface DashboardProperty {
-  realEstateId: number;
-  isActive?: boolean | null;
 }
 
 interface LeadContact {
@@ -48,7 +43,6 @@ interface PendingUser {
 }
 
 interface DashboardData {
-  properties: DashboardProperty[];
   leads: DashboardLead[];
   pendingEvaluations: PendingEvaluation[];
   pendingUsers: PendingUser[];
@@ -136,7 +130,6 @@ const QUICK_LINKS: QuickLink[] = [
 // ==========================================
 
 const EMPTY_DASHBOARD: DashboardData = {
-  properties: [],
   leads: [],
   pendingEvaluations: [],
   pendingUsers: [],
@@ -157,23 +150,6 @@ function isRecord(
     typeof value === "object" &&
     value !== null &&
     !Array.isArray(value)
-  );
-}
-
-/**
- * Valida os campos essenciais
- * de cada imóvel.
- */
-function isDashboardProperty(
-  value: unknown
-): value is DashboardProperty {
-  return (
-    isRecord(value) &&
-    typeof value.realEstateId === "number" &&
-    (
-      value.isActive == null ||
-      typeof value.isActive === "boolean"
-    )
   );
 }
 
@@ -278,6 +254,20 @@ function parsePendingEvaluations(
   );
 }
 
+/**
+ * A área de gestão devolve PagedResult<T>.
+ * Para contar imóveis ativos só precisamos de totalCount.
+ */
+function parseActivePropertyCount(value: unknown): number {
+  if (!isRecord(value) ||
+      typeof value.totalCount !== "number" ||
+      !Number.isInteger(value.totalCount) ||
+      value.totalCount < 0) {
+    throw new Error("A API devolveu uma contagem de imóveis inválida.");
+  }
+  return value.totalCount;
+}
+
 // ==========================================
 // COMPONENTE STAT CARD
 // ==========================================
@@ -306,7 +296,7 @@ function StatCard({
           <div className="h-8 w-14 animate-pulse rounded bg-white/10" />
         ) : (
           <p className="text-3xl font-black text-white">
-            {value}
+            {value === null ? "—" : value}
           </p>
         )}
       </div>
@@ -350,14 +340,21 @@ export default function Overview() {
   const [dashboard, setDashboard] =
     useState<DashboardData>(EMPTY_DASHBOARD);
 
-  const [loading, setLoading] =
-    useState<boolean>(true);
+  // null representa um indicador indisponível, não zero.
+  const [activePropertiesCount, setActivePropertiesCount] =
+    useState<number | null>(null);
 
-  const [error, setError] =
-    useState<string>("");
+  const [propertiesLoading, setPropertiesLoading] = useState(true);
+  const [leadsLoading, setLeadsLoading] = useState(true);
+  const [evaluationsLoading, setEvaluationsLoading] = useState(true);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [error, setError] = useState<string>("");
+  const [leadsAvailable, setLeadsAvailable] = useState(false);
+  const [evaluationsAvailable, setEvaluationsAvailable] = useState(false);
+  const [usersAvailable, setUsersAvailable] = useState(false);
 
   // ========================================
-  // CARREGAMENTO DOS DADOS
+  // CARREGAMENTO INDEPENDENTE DOS INDICADORES
   // ========================================
 
   useEffect(() => {
@@ -365,150 +362,123 @@ export default function Overview() {
       return;
     }
 
-    const controller =
-      new AbortController();
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const requestOptions: RequestInit = {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    };
 
-    const fetchAll = async (): Promise<void> => {
-      setLoading(true);
-      setError("");
+    setDashboard(EMPTY_DASHBOARD);
+    setActivePropertiesCount(null);
+    setPropertiesLoading(true);
+    setLeadsLoading(true);
+    setEvaluationsLoading(true);
+    setUsersLoading(true);
+    setError("");
+    setLeadsAvailable(false);
+    setEvaluationsAvailable(false);
+    setUsersAvailable(false);
 
+    async function requestJson(url: string): Promise<unknown> {
+      const response = await fetch(url, requestOptions);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} em ${url}`);
+      }
+      return response.json() as Promise<unknown>;
+    }
+
+    // Cada pedido tem o seu próprio tratamento de erro.
+    // Uma falha nas avaliações não apaga a contagem de imóveis.
+    const loadProperties = async () => {
       try {
-        const requestOptions: RequestInit = {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal: controller.signal,
-        };
-
-        /**
-         * Carrega os quatro conjuntos
-         * de dados em paralelo.
-         *
-         * Os endpoints são mantidos
-         * nesta atualização visual.
-         */
-        const [
-          propertiesResponse,
-          leadsResponse,
-          evaluationsResponse,
-          usersResponse,
-        ] = await Promise.all([
-          fetch(
-            `${API_BASE}/realestate`,
-            requestOptions
-          ),
-
-          fetch(
-            `${API_BASE}/leads`,
-            requestOptions
-          ),
-
-          fetch(
-            `${API_BASE}/PropertyEvaluation/consultant/${userId}/pending`,
-            requestOptions
-          ),
-
-          fetch(
-            `${API_BASE}/users/pending`,
-            requestOptions
-          ),
-        ]);
-
-        if (
-          !propertiesResponse.ok ||
-          !leadsResponse.ok ||
-          !evaluationsResponse.ok ||
-          !usersResponse.ok
-        ) {
-          throw new Error(
-            "Não foi possível carregar todos os dados do painel."
-          );
-        }
-
-        // Converte as respostas para JSON.
-        const [
-          propertiesData,
-          leadsData,
-          evaluationsData,
-          usersData,
-        ]: unknown[] = await Promise.all([
-          propertiesResponse.json(),
-          leadsResponse.json(),
-          evaluationsResponse.json(),
-          usersResponse.json(),
-        ]);
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        const newDashboard: DashboardData = {
-          properties: parseArray(
-            propertiesData,
-            isDashboardProperty
-          ),
-
-          leads: parseArray(
-            leadsData,
-            isDashboardLead
-          ),
-
-          pendingEvaluations:
-            parsePendingEvaluations(
-              evaluationsData
-            ),
-
-          pendingUsers: parseArray(
-            usersData,
-            isPendingUser
-          ),
-        };
-
-        setDashboard(newDashboard);
-      } catch (err: unknown) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        console.error(
-          "Erro ao carregar o dashboard:",
-          err
+        const params = new URLSearchParams({
+          status: "Available",
+          page: "1",
+          pageSize: "1",
+        });
+        const data = await requestJson(
+          `${API_BASE}/realestate/management?${params.toString()}`
         );
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Não foi possível carregar os dados do painel."
-        );
-
-        setDashboard(EMPTY_DASHBOARD);
+        const count = parseActivePropertyCount(data);
+        if (!signal.aborted) setActivePropertiesCount(count);
+      } catch (reason) {
+        if (!signal.aborted) {
+          console.error("Erro ao carregar imóveis ativos:", reason);
+          setError((current) => current +
+            (current ? " " : "") + "Imóveis ativos indisponíveis.");
+        }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (!signal.aborted) setPropertiesLoading(false);
       }
     };
 
-    void fetchAll();
-
-    return () => {
-      controller.abort();
+    const loadLeads = async () => {
+      try {
+        const data = await requestJson(`${API_BASE}/leads`);
+        const leads = parseArray(data, isDashboardLead);
+        if (!signal.aborted) {
+          setDashboard((current) => ({ ...current, leads }));
+          setLeadsAvailable(true);
+        }
+      } catch (reason) {
+        if (!signal.aborted) {
+          console.error("Erro ao carregar leads:", reason);
+          setError((current) => current +
+            (current ? " " : "") + "Leads indisponíveis.");
+        }
+      } finally {
+        if (!signal.aborted) setLeadsLoading(false);
+      }
     };
+
+    const loadEvaluations = async () => {
+      try {
+        const data = await requestJson(
+          `${API_BASE}/PropertyEvaluation/consultant/${userId}/pending`
+        );
+        const pendingEvaluations = parsePendingEvaluations(data);
+        if (!signal.aborted) {
+          setDashboard((current) => ({ ...current, pendingEvaluations }));
+          setEvaluationsAvailable(true);
+        }
+      } catch (reason) {
+        if (!signal.aborted) {
+          console.error("Erro ao carregar avaliações:", reason);
+          setError((current) => current +
+            (current ? " " : "") + "Avaliações indisponíveis.");
+        }
+      } finally {
+        if (!signal.aborted) setEvaluationsLoading(false);
+      }
+    };
+
+    const loadUsers = async () => {
+      try {
+        const data = await requestJson(`${API_BASE}/users/pending`);
+        const pendingUsers = parseArray(data, isPendingUser);
+        if (!signal.aborted) {
+          setDashboard((current) => ({ ...current, pendingUsers }));
+          setUsersAvailable(true);
+        }
+      } catch (reason) {
+        if (!signal.aborted) {
+          console.error("Erro ao carregar utilizadores pendentes:", reason);
+          setError((current) => current +
+            (current ? " " : "") + "Utilizadores pendentes indisponíveis.");
+        }
+      } finally {
+        if (!signal.aborted) setUsersLoading(false);
+      }
+    };
+
+    void loadProperties();
+    void loadLeads();
+    void loadEvaluations();
+    void loadUsers();
+
+    return () => controller.abort();
   }, [userId, token]);
-
-  // ========================================
-  // CONTAGEM DE IMÓVEIS
-  // ========================================
-
-  /**
-   * Conta os imóveis que não estão
-   * explicitamente marcados como inativos.
-   */
-  const activePropertiesCount =
-    dashboard.properties.filter(
-      (property) =>
-        property.isActive !== false
-    ).length;
 
   // ========================================
   // CONTAGEM DE LEADS
@@ -625,7 +595,7 @@ export default function Overview() {
         <StatCard
           label="Imóveis ativos"
           value={activePropertiesCount}
-          loading={loading}
+          loading={propertiesLoading}
           accent="accent"
           icon={
             <svg
@@ -648,8 +618,8 @@ export default function Overview() {
         {/* LEADS POR TRATAR */}
         <StatCard
           label="Leads por tratar"
-          value={newLeadsCount}
-          loading={loading}
+          value={leadsAvailable ? newLeadsCount : null}
+          loading={leadsLoading}
           accent="blue"
           icon={
             <svg
@@ -672,10 +642,9 @@ export default function Overview() {
         {/* AVALIAÇÕES PENDENTES */}
         <StatCard
           label="Avaliações pendentes"
-          value={
-            dashboard.pendingEvaluations.length
-          }
-          loading={loading}
+          value={evaluationsAvailable
+            ? dashboard.pendingEvaluations.length : null}
+          loading={evaluationsLoading}
           accent="accent"
           icon={
             <svg
@@ -698,8 +667,8 @@ export default function Overview() {
         {/* UTILIZADORES POR APROVAR */}
         <StatCard
           label="Utilizadores por aprovar"
-          value={dashboard.pendingUsers.length}
-          loading={loading}
+          value={usersAvailable ? dashboard.pendingUsers.length : null}
+          loading={usersLoading}
           accent="red"
           icon={
             <svg
@@ -749,7 +718,7 @@ export default function Overview() {
           </div>
 
           {/* CARREGAMENTO */}
-          {loading ? (
+          {leadsLoading ? (
             <div
               role="status"
               aria-label="A carregar leads recentes"
@@ -761,6 +730,10 @@ export default function Overview() {
                   className="h-12 animate-pulse rounded-xl bg-white/5"
                 />
               ))}
+            </div>
+          ) : !leadsAvailable ? (
+            <div role="status" className="p-6 text-sm text-surface/65">
+              Não foi possível carregar os leads recentes.
             </div>
           ) : recentLeads.length === 0 ? (
 
