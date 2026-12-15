@@ -7,6 +7,8 @@ using ConsultantWebPage.Application.UseCases.Leads.Commands.UpdateLeadStatus;
 using ConsultantWebPage.Application.UseCases.Leads.DTOs;
 using ConsultantWebPage.Application.UseCases.Leads.Queries.GetLeadById;
 using ConsultantWebPage.Application.UseCases.Leads.Queries.GetLeadsByConsultant;
+using ConsultantWebPage.Application.UseCases.Leads.Queries.GetAllLeads;
+using ConsultantWebPage.Application.UseCases.Leads.Queries.GetLeadAssignmentHistory;
 using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -47,13 +49,26 @@ public sealed class LeadsController : ControllerBase
         GetLeadsByConsultantQuery,
         Result<IReadOnlyList<LeadResponseDto>>> _getByConsultant;
 
+    private readonly IQueryHandler<
+        GetAllLeadsQuery,
+        Result<IReadOnlyList<LeadResponseDto>>> _getAllLeads;
+
+    private readonly IQueryHandler<
+        GetLeadAssignmentHistoryQuery,
+        Result<IReadOnlyList<LeadAssignmentHistoryResponseDto>>>
+            _getLeadAssignmentHistory;
+
     public LeadsController(
         ICommandHandler<CreateLeadCommand, Result> createLead,
         ICommandHandler<UpdateLeadStatusCommand, Result> updateStatus,
         ICommandHandler<AssignLeadCommand, Result> assignLead,
         IQueryHandler<GetLeadByIdQuery, Result<LeadResponseDto>> getById,
         IQueryHandler<GetLeadsByConsultantQuery,
-            Result<IReadOnlyList<LeadResponseDto>>> getByConsultant)
+            Result<IReadOnlyList<LeadResponseDto>>> getByConsultant,
+        IQueryHandler<GetAllLeadsQuery,
+            Result<IReadOnlyList<LeadResponseDto>>> getAllLeads,
+        IQueryHandler<GetLeadAssignmentHistoryQuery,
+            Result<IReadOnlyList<LeadAssignmentHistoryResponseDto>>> getLeadAssignmentHistory)
     {
         _createLead = createLead
             ?? throw new ArgumentNullException(nameof(createLead));
@@ -69,6 +84,12 @@ public sealed class LeadsController : ControllerBase
 
         _getByConsultant = getByConsultant
             ?? throw new ArgumentNullException(nameof(getByConsultant));
+
+        _getAllLeads = getAllLeads
+            ?? throw new ArgumentNullException(nameof(getAllLeads));
+
+        _getLeadAssignmentHistory = getLeadAssignmentHistory
+            ?? throw new ArgumentNullException(nameof(getLeadAssignmentHistory));
     }
 
     /// <summary>
@@ -194,5 +215,46 @@ public sealed class LeadsController : ControllerBase
             return this.ToHttpError(result);
 
         return NoContent();
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpGet("all")]
+    public async Task<IActionResult> GetAll(
+        CancellationToken cancellationToken)
+    {
+        var query = new GetAllLeadsQuery();
+
+        var result = await _getAllLeads.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+        {
+            return this.ToHttpError(result);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    [HttpGet("{id:int}/assignment-history")]
+    public async Task<IActionResult> GetAssignmentHistory(
+        [FromRoute] int id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetLeadAssignmentHistoryQuery(id);
+
+        var result =
+            await _getLeadAssignmentHistory.HandleAsync(
+                query,
+                cancellationToken
+            );
+
+        if (!result.IsSuccessful)
+        {
+            return this.ToHttpError(result);
+        }
+
+        return Ok(result.Value);
     }
 }

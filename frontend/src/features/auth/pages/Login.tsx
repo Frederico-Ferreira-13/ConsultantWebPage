@@ -1,12 +1,13 @@
-
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import type { AuthUser } from "../features/auth/types/auth";
+import type { AuthUser } from "../types/auth";
 
-import { useAuth } from "../features/auth/hooks/useAuth";
-import { API_BASE_URL } from "../config/api";
+import { useAuth } from "../hooks/useAuth";
+import { API_BASE_URL } from "../../../config/api";
+
+import { ROLE_IDS } from "../../../config/roles";
 
 // ==========================================
 // TIPOS
@@ -67,8 +68,17 @@ function getErrorMessage(
  * Identifica o administrador utilizando
  * o mesmo critério do AdminRoute.
  */
-function hasAdminRole(user: AuthUser): boolean {
-  return user.usersRoleId === 8;
+function getDashboardPath(user: AuthUser): string {
+  switch (user.usersRoleId) {
+    case ROLE_IDS.ADMIN:
+      return "/admin";
+
+    case ROLE_IDS.CONSULTANT:
+      return "/consultant";
+
+    default:
+      return "/dashboard/favoritos";
+  }
 }
 
 // ==========================================
@@ -141,15 +151,11 @@ export default function Login() {
         password
       );
 
-      if (hasAdminRole(authenticatedUser)) {
-        void navigate("/admin", {
-          replace: true,
-        });
-      } else {
-        void navigate("/dashboard/favoritos", {
-          replace: true,
-        });
-      }
+      const dashboardPath = getDashboardPath(authenticatedUser);
+      
+      void navigate(dashboardPath, {
+        replace: true,
+      });
     } catch (error: unknown) {
       console.error(
         "Erro no início de sessão:",

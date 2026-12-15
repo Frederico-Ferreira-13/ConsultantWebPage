@@ -298,6 +298,188 @@ public class RealEstateRepository
     }
 
     /// <summary>
+    /// Pesquisa imóveis para a área de gestão.
+    ///
+    /// Ao contrário de SearchAsync, este método
+    /// não exclui automaticamente imóveis inativos.
+    ///
+    /// O estado é opcional:
+    /// - null: todos os estados;
+    /// - Available: imóveis disponíveis;
+    /// - Inactive: imóveis inativos.
+    ///
+    /// Nesta primeira implementação, a pesquisa
+    /// continua limitada ao consultantId recebido.
+    ///
+    /// A autorização para consultar esses imóveis
+    /// deve ser validada na camada Application.
+    /// </summary>
+    public async Task<Result<PagedResult<RealEstate>>>
+        SearchForManagementAsync(
+            int consultantId,
+            string? searchTerm,
+            int? cityId,
+            string? status,
+            int page,
+            int pageSize)
+    {
+        // ==========================================
+        // 1. VALIDAR CONSULTOR
+        // ==========================================
+
+        if (consultantId <= 0)
+        {
+            return Error.Validation(
+                ErrorCodes.Input.Invalid,
+                "O identificador do consultor é inválido.");
+        }
+
+        // ==========================================
+        // 2. VALIDAR PAGINAÇÃO
+        // ==========================================
+
+        if (page <= 0 || pageSize <= 0)
+        {
+            return Error.Validation(
+                ErrorCodes.Input.Invalid,
+                "A página e o tamanho da página devem ser superiores a zero.");
+        }
+
+        long skip = ((long)page - 1) * pageSize;
+
+        if (skip > int.MaxValue)
+        {
+            return Error.Validation(
+                ErrorCodes.Input.Invalid,
+                "A página solicitada excede o intervalo suportado.");
+        }
+
+        // ==========================================
+        // 3. VALIDAR CIDADE
+        // ==========================================
+
+        if (cityId.HasValue && cityId.Value <= 0)
+        {
+            return Error.Validation(
+                ErrorCodes.Input.Invalid,
+                "O identificador da cidade é inválido.");
+        }
+
+        // ==========================================
+        // 4. VALIDAR ESTADO
+        // ==========================================
+
+        string? normalizedStatus =
+            string.IsNullOrWhiteSpace(status)
+                ? null
+                : status.Trim();
+
+        if (normalizedStatus is not null &&
+            !normalizedStatus.Equals(
+                "Available",
+                StringComparison.OrdinalIgnoreCase) &&
+            !normalizedStatus.Equals(
+                "Inactive",
+                StringComparison.OrdinalIgnoreCase) &&
+            !normalizedStatus.Equals(
+                "Disponível",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return Error.Validation(
+                ErrorCodes.Input.Invalid,
+                "O estado indicado é inválido.");
+        }
+
+        // ==========================================
+        // 5. CONSTRUIR CONSULTA ADMINISTRATIVA
+        // ==========================================
+
+        IQueryable<RealEstate> query = _dbSet
+            .AsNoTracking()
+            .Where(re =>
+                re.ConsultantId == consultantId);
+
+        // ==========================================
+        // 6. FILTRAR POR TÍTULO
+        // ==========================================
+
+        string normalizedSearchTerm =
+            searchTerm?.Trim() ?? string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(normalizedSearchTerm))
+        {
+            query = query.Where(re =>
+                re.Title.Contains(normalizedSearchTerm));
+        }
+
+        // ==========================================
+        // 7. FILTRAR POR CIDADE
+        // ==========================================
+
+        if (cityId.HasValue)
+        {
+            int selectedCityId = cityId.Value;
+
+            query = query.Where(re =>
+                re.CityId == selectedCityId);
+        }
+
+        // ==========================================
+        // 8. FILTRAR POR ESTADO
+        // ==========================================
+
+        if (normalizedStatus is not null)
+        {
+            if (normalizedStatus.Equals(
+                "Available",
+                StringComparison.OrdinalIgnoreCase) ||
+                normalizedStatus.Equals(
+                    "Disponível",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(re =>
+                    re.Status == "Available" ||
+                    re.Status == "Disponível");
+            }
+            else
+            {
+                query = query.Where(re =>
+                    re.Status == "Inactive");
+            }
+        }
+
+        // ==========================================
+        // 9. TOTAL DE RESULTADOS
+        // ==========================================
+
+        int totalCount = await query.CountAsync();
+
+        // ==========================================
+        // 10. ORDENAÇÃO E PAGINAÇÃO
+        // ==========================================
+
+        List<RealEstate> items = await query
+            .OrderByDescending(re => re.CreatedAt)
+            .ThenByDescending(re => re.Id)
+            .Skip((int)skip)
+            .Take(pageSize)
+            .ToListAsync();
+
+        // ==========================================
+        // 11. DEVOLVER RESULTADO
+        // ==========================================
+
+        var pagedResult = new PagedResult<RealEstate>(
+            items,
+            totalCount,
+            page,
+            pageSize);
+
+        return Result<PagedResult<RealEstate>>.Success(
+            pagedResult);
+    }
+
+    /// <summary>
     /// Criei este método para obter
     /// os imóveis em destaque de um consultor.
     ///

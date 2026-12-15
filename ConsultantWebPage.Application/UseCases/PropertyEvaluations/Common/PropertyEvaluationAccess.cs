@@ -194,17 +194,27 @@ public static class PropertyEvaluationAccess
         if (!roleResult.IsSuccessful)
             return Result.Failure(roleResult.Error);
 
-        if (!string.Equals(
-            roleResult.Value!.RoleName,
+        string roleName = roleResult.Value!.RoleName;
+
+        bool isConsultant = string.Equals(
+            roleName,
             AppRoles.Consultant,
-            StringComparison.OrdinalIgnoreCase))
+            StringComparison.OrdinalIgnoreCase);
+
+        bool isAdministrator = string.Equals(
+            roleName,
+            AppRoles.Admin,
+            StringComparison.OrdinalIgnoreCase);
+
+        if (!isConsultant && !isAdministrator)
         {
             return Result.Failure(
                 Error.Validation(
                     ErrorCodes.Input.Invalid,
-                    "O destinatário indicado não é um consultor."));
+                    "O destinatário indicado não está autorizado " +
+                    "a receber avaliações imobiliárias."));
         }
 
         return Result.Success();
     }
-}
+    }

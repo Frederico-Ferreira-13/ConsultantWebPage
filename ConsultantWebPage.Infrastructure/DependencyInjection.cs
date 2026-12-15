@@ -9,9 +9,14 @@ using ConsultantWebPage.Infrastructure.Import;
 using ConsultantWebPage.Infrastructure.Repositories;
 using ConsultantWebPage.Infrastructure.Security.Hashing;
 using ConsultantWebPage.Infrastructure.Persistence.Seeding;
+using ConsultantWebPage.Infrastructure.Email;
+using ConsultantWebPage.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace ConsultantWebPage.Infrastructure;
 
@@ -39,6 +44,31 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        // ==========================================
+        // PROTEÇÃO DOS TOKENS DE CONVITES
+        // ==========================================
+
+        services.AddDataProtection()
+            .SetApplicationName("ConsultantWebPage");
+
+        services.AddScoped<
+            IInvitationTokenProtector,
+            InvitationTokenProtector>();
+
+        // ==========================================
+        // CONFIGURAÇÃO DO SERVIÇO DE EMAIL
+        // ==========================================
+
+        var smtpSettings = configuration
+            .GetSection("Email:Smtp")
+            .Get<SmtpEmailSettings>()
+            ?? new SmtpEmailSettings();
+
+        services.AddSingleton(smtpSettings);
+
+        services.AddScoped<
+            IConsultantInvitationEmailSender,
+            ConsultantInvitationEmailSender>();
 
         // Configuro a ligação ao SQL Server.
         string connectionString =
@@ -51,6 +81,7 @@ public static class DependencyInjection
             options => options.UseSqlServer(connectionString));
 
         services.AddScoped<DatabaseSeeder>();
+        services.AddScoped<DevelopmentAdminSeeder>();
 
         // Registo os repositórios com ciclo de vida Scoped.
         services.AddScoped<
@@ -74,6 +105,18 @@ public static class DependencyInjection
             CommentsRepository>();
 
         services.AddScoped<
+            IConsultantInvitationRepository,
+            ConsultantInvitationRepository>();
+
+        services.AddScoped<
+            IInvitationOutboxRepository,
+            InvitationOutboxRepository>();
+
+        services.AddScoped<
+            INotificationRepository,
+            NotificationRepository>();
+
+        services.AddScoped<
             IFavoriteRepository,
             FavoritesRepository>();
 
@@ -82,12 +125,20 @@ public static class DependencyInjection
             LeadsRepository>();
 
         services.AddScoped<
+            ILeadAssignmentHistoryRepository,
+            LeadAssignmentHistoryRepository>();
+
+        services.AddScoped<
             IPostRepository,
             PostsRepository>();
 
         services.AddScoped<
             IPropertyEvaluationRepository,
             PropertyEvaluationRepository>();
+
+        services.AddScoped<
+            IPropertyVisitRepository,
+            PropertyVisitRepository>();
 
         services.AddScoped<
             IRatingRepository,
@@ -179,6 +230,44 @@ public static class DependencyInjection
         services.AddScoped<
             IPropertyImportService,
             PropertyImportService>();
+
+        
+        // ==========================================
+        // PROCESSADOR DE CONVITES - OUTBOX
+        // ==========================================
+
+        bool outboxEnabled = configuration.GetValue<bool>(
+            "ConsultantInvitations:OutboxEnabled");
+
+        if (outboxEnabled)
+        {
+            string acceptUrl = configuration[
+                "ConsultantInvitations:AcceptUrl"]
+                ?? throw new InvalidOperationException(
+                    "O endereço de aceitação não foi configurado.");
+
+            // Validar o endereço de aceitação.
+            if (!Uri.TryCreate(
+                    acceptUrl,
+                    UriKind.Absolute,
+                    out Uri? uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps &&
+                 !(uri.Scheme == Uri.UriSchemeHttp &&
+                   uri.IsLoopback)) ||
+                !string.IsNullOrEmpty(uri.Fragment))
+            {
+                throw new InvalidOperationException(
+                    "O endereço de aceitação deve utilizar HTTPS " +
+                    "ou HTTP local, sem fragmentos.");
+            }
+
+            services.AddHostedService(provider =>
+                new InvitationOutboxWorker(
+                    provider.GetRequiredService<IServiceScopeFactory>(),
+                    provider.GetRequiredService<
+                        ILogger<InvitationOutboxWorker>>(),
+                    acceptUrl));
+        }
 
         return services;
     }

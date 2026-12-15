@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -29,12 +28,12 @@ import {
   getAverageRating,
   getUserRating,
   addOrUpdateRating,
-} from "../../../services/ratingsService";
+} from "../../ratings/services/ratingsService";
 
 import {
   getUserFavorites,
   toggleFavorite,
-} from "../../../services/favoritesService";
+} from "../../favorites/services/favoritesService";
 
 // ==========================================
 // TIPOS
@@ -101,7 +100,8 @@ interface PropertyComment {
 
 interface InformationForm {
   clientName: string;
-  clientEmail: string;
+  email: string;
+  phone: string;
   message: string;
 }
 
@@ -131,7 +131,8 @@ const EMPTY_FEEDBACK: Feedback = {
 
 const INITIAL_INFO_FORM: InformationForm = {
   clientName: "",
-  clientEmail: "",
+  email: "",
+  phone: "",
   message: "",
 };
 
@@ -873,38 +874,49 @@ export default function PropertyDetail() {
       return;
     }
 
+    // Validar campos obrigatórios.
+    if (
+      !infoForm.clientName.trim() ||
+      !infoForm.email.trim() ||
+      !infoForm.phone.trim() ||
+      !infoForm.message.trim()
+    ) {
+      setInfoFeedback({
+        message: "Preencha todos os campos obrigatórios.",
+        type: "error",
+      });
+
+      return;
+    }
+
     setInfoSubmitting(true);
-    setInfoFeedback({
-      ...EMPTY_FEEDBACK,
-    });
+    setInfoFeedback({ ...EMPTY_FEEDBACK });
 
     try {
-      await requestPropertyInformation(
+      const response = await requestPropertyInformation(
         propertyId,
         {
-          clientName:
-            infoForm.clientName.trim(),
-          clientEmail:
-            infoForm.clientEmail.trim(),
-          message:
-            infoForm.message.trim(),
+          clientName: infoForm.clientName.trim(),
+          email: infoForm.email.trim(),
+          phone: infoForm.phone.trim(),
+          message: infoForm.message.trim(),
         }
       );
 
       setInfoFeedback({
         message:
-          "Pedido enviado. O consultor poderá entrar em contacto consigo.",
+          response.message ||
+          "Pedido enviado com sucesso. O consultor entrará em contacto consigo.",
         type: "success",
       });
 
-      setInfoForm({
-        ...INITIAL_INFO_FORM,
-      });
+      setInfoForm({ ...INITIAL_INFO_FORM });
+
     } catch (err: unknown) {
       setInfoFeedback({
         message: getErrorMessage(
           err,
-          "Erro ao enviar o pedido."
+          "Não foi possível enviar o pedido."
         ),
         type: "error",
       });
@@ -1345,17 +1357,36 @@ export default function PropertyDetail() {
                 className="mb-6 space-y-2"
               >
                 <textarea
+                  id="property-comment"
                   value={newComment}
                   onChange={(event) =>
-                    setNewComment(
-                      event.target.value
-                    )
+                    setNewComment(event.target.value)
                   }
-                  aria-label="Novo comentário"
-                  placeholder="Deixe uma pergunta ou comentário sobre este imóvel..."
-                  rows={3}
+                  aria-label="Escrever comentário"
+                  placeholder="Escreva a sua pergunta ou comentário sobre este imóvel..."
+                  rows={4}
                   maxLength={1000}
-                  className="w-full resize-none rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+                  disabled={commentSubmitting}
+                  className="
+                    w-full
+                    resize-none
+                    rounded-xl
+                    border
+                    border-white/10
+                    bg-primary
+                    px-4
+                    py-3
+                    text-sm
+                    leading-relaxed
+                    text-white
+                    placeholder:text-white/40
+                    transition-colors
+                    focus:border-accent
+                    focus:outline-none
+                    focus:ring-2
+                    focus:ring-accent/20
+                    disabled:opacity-50
+                  "
                 />
 
                 <div className="flex items-center justify-between gap-3">
@@ -1374,7 +1405,23 @@ export default function PropertyDetail() {
                       commentSubmitting ||
                       !newComment.trim()
                     }
-                    className="ml-auto rounded-lg bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-orange-600 disabled:opacity-50"
+                    className="
+                      ml-auto
+                      rounded-xl
+                      bg-accent
+                      px-5
+                      py-2.5
+                      text-sm
+                      font-semibold
+                      text-white
+                      transition-all
+                      hover:brightness-110
+                      focus-visible:outline-2
+                      focus-visible:outline-offset-2
+                      focus-visible:outline-accent
+                      disabled:cursor-not-allowed
+                      disabled:opacity-50
+                    "
                   >
                     {commentSubmitting
                       ? "A publicar..."
@@ -1511,84 +1558,110 @@ export default function PropertyDetail() {
              ================================= */}
 
           <section className="rounded-2xl border border-white/10 bg-slate-900 p-6">
-
             <h3 className="mb-1 text-sm font-semibold text-white">
               Pedir informação
             </h3>
 
             <p className="mb-4 text-xs text-slate-500">
-              Envie a sua questão ao consultor
-              responsável pelo imóvel.
+              Envie a sua questão ao consultor responsável pelo imóvel.
             </p>
 
             <form
-              onSubmit={(event) =>
-                void handleInfoSubmit(event)
-              }
+              onSubmit={(event) => void handleInfoSubmit(event)}
               className="space-y-3"
             >
+              {/* NOME */}
               <input
                 required
                 type="text"
                 autoComplete="name"
-                aria-label="Nome"
-                placeholder="Nome"
+                aria-label="Nome completo"
+                placeholder="Nome completo"
+                maxLength={150}
                 value={infoForm.clientName}
                 onChange={(event) =>
                   setInfoForm((current) => ({
                     ...current,
-                    clientName:
-                      event.target.value,
+                    clientName: event.target.value,
                   }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+                disabled={infoSubmitting}
+                className="w-full rounded-xl border border-white/10 bg-primary px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none disabled:opacity-50"
               />
 
+              {/* EMAIL */}
               <input
                 required
                 type="email"
                 autoComplete="email"
                 aria-label="Email"
                 placeholder="Email"
-                value={infoForm.clientEmail}
+                maxLength={254}
+                value={infoForm.email}
                 onChange={(event) =>
                   setInfoForm((current) => ({
                     ...current,
-                    clientEmail:
-                      event.target.value,
+                    email: event.target.value,
                   }))
                 }
-                className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+                disabled={infoSubmitting}
+                className="w-full rounded-xl border border-white/10 bg-primary px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none disabled:opacity-50"
               />
 
+              {/* TELEFONE */}
+              <input
+                required
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                aria-label="Telefone"
+                placeholder="Telefone (ex.: +351 912 345 678)"
+                maxLength={25}
+                value={infoForm.phone}
+                onChange={(event) =>
+                  setInfoForm((current) => ({
+                    ...current,
+                    phone: event.target.value,
+                  }))
+                }
+                disabled={infoSubmitting}
+                className="w-full rounded-xl border border-white/10 bg-primary px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none disabled:opacity-50"
+              />
+
+              {/* MENSAGEM */}
               <textarea
                 required
-                rows={3}
+                rows={4}
                 aria-label="Mensagem"
                 placeholder="A sua mensagem..."
+                maxLength={1000}
                 value={infoForm.message}
                 onChange={(event) =>
                   setInfoForm((current) => ({
                     ...current,
-                    message:
-                      event.target.value,
+                    message: event.target.value,
                   }))
                 }
-                className="w-full resize-none rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-600 transition-colors focus:border-orange-500 focus:outline-none"
+                disabled={infoSubmitting}
+                className="w-full resize-none rounded-xl border border-white/10 bg-primary px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none disabled:opacity-50"
               />
 
-              <FeedbackMessage
-                feedback={infoFeedback}
-              />
+              {/* FEEDBACK */}
+              <FeedbackMessage feedback={infoFeedback} />
 
+              {/* ENVIAR PEDIDO */}
               <button
                 type="submit"
-                disabled={infoSubmitting}
-                className="w-full rounded-xl bg-accent py-2.5 text-sm font-semibold text-white transition-all hover:bg-primary disabled:opacity-50"
+                disabled={
+                  infoSubmitting ||
+                  !infoForm.clientName.trim() ||
+                  !infoForm.email.trim() ||
+                  !infoForm.phone.trim() ||
+                  !infoForm.message.trim()
+                }
+                className="w-full rounded-xl bg-accent py-2.5 text-sm font-semibold text-white transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {infoSubmitting
-                  ? "A enviar..."
-                  : "Enviar pedido"}
+                {infoSubmitting ? "A enviar..." : "Enviar pedido"}
               </button>
             </form>
           </section>

@@ -203,6 +203,67 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.ToTable("Comments", (string)null);
                 });
 
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.ConsultantInvitation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("InvitationId");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("AcceptedUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int>("InvitedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AcceptedUserId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("Email", "ExpiresAtUtc");
+
+                    b.HasIndex("InvitedByUserId", "CreatedAtUtc");
+
+                    b.ToTable("ConsultantInvitations", (string)null);
+                });
+
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Favorite", b =>
                 {
                     b.Property<int>("Id")
@@ -229,6 +290,71 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Favorites", (string)null);
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.InvitationOutboxMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("OutboxMessageId");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InvitationTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("LeaseUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProtectedToken")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("RecipientName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvitationTokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("SentAtUtc", "NextAttemptAtUtc", "CreatedAtUtc");
+
+                    b.HasIndex("SentAtUtc", "NextAttemptAtUtc", "LeaseUntilUtc");
+
+                    b.ToTable("InvitationOutboxMessages", (string)null);
                 });
 
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Lead", b =>
@@ -273,6 +399,86 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.HasIndex("RealEstateId");
 
                     b.ToTable("Leads", (string)null);
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.LeadAssignmentHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("LeadAssignmentHistoryId");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AssignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AssignedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LeadId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NewConsultantId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PreviousConsultantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedByUserId");
+
+                    b.HasIndex("NewConsultantId");
+
+                    b.HasIndex("PreviousConsultantId");
+
+                    b.HasIndex("LeadId", "AssignedAtUtc");
+
+                    b.ToTable("LeadAssignmentHistories", (string)null);
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("NotificationId");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RecipientUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RelatedEntityId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientUserId", "CreatedAtUtc");
+
+                    b.HasIndex("RecipientUserId", "ReadAtUtc");
+
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Post", b =>
@@ -419,6 +625,45 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("PropertyEvaluations", (string)null);
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.PropertyVisit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("PropertyVisitId");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("PreferredDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RealEstateId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RealEstateId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "PreferredDate");
+
+                    b.ToTable("PropertyVisits", (string)null);
                 });
 
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Rating", b =>
@@ -813,6 +1058,20 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.ConsultantInvitation", b =>
+                {
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("AcceptedUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Favorite", b =>
                 {
                     b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", "RealEstate")
@@ -830,6 +1089,16 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.Navigation("RealEstate");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.InvitationOutboxMessage", b =>
+                {
+                    b.HasOne("ConsultantWebPage.Domain.Entities.ConsultantInvitation", null)
+                        .WithMany()
+                        .HasForeignKey("InvitationTokenHash")
+                        .HasPrincipalKey("TokenHash")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Lead", b =>
@@ -875,6 +1144,41 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.Navigation("RealEstate");
                 });
 
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.LeadAssignmentHistory", b =>
+                {
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Lead", null)
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("NewConsultantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousConsultantId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Post", b =>
                 {
                     b.HasOne("ConsultantWebPage.Domain.Entities.Users", "Author")
@@ -908,6 +1212,21 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                     b.Navigation("Consultant");
 
                     b.Navigation("Requester");
+                });
+
+            modelBuilder.Entity("ConsultantWebPage.Domain.Entities.PropertyVisit", b =>
+                {
+                    b.HasOne("ConsultantWebPage.Domain.Entities.RealEstate", null)
+                        .WithMany()
+                        .HasForeignKey("RealEstateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ConsultantWebPage.Domain.Entities.Users", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConsultantWebPage.Domain.Entities.Rating", b =>
@@ -1107,7 +1426,6 @@ namespace ConsultantWebPage.Infrastructure.Migrations
                                 .HasColumnName("Email");
 
                             b1.Property<string>("PhoneNumber")
-                                .IsRequired()
                                 .HasMaxLength(50)
                                 .HasColumnType("nvarchar(50)")
                                 .HasColumnName("Phone");

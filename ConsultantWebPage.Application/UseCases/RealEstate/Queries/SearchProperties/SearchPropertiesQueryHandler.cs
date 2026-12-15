@@ -40,6 +40,12 @@ public sealed class SearchPropertiesQueryHandler
         ArgumentNullException.ThrowIfNull(query);
         cancellationToken.ThrowIfCancellationRequested();
 
+        Console.WriteLine(
+            $"[DEBUG PUBLIC SEARCH] " +
+            $"ConsultantId={query.ConsultantId}, " +
+            $"Page={query.Page}, " +
+            $"PageSize={query.PageSize}");        
+
         if (query.ConsultantId <= 0 ||
             query.Page <= 0 ||
             query.PageSize <= 0 ||

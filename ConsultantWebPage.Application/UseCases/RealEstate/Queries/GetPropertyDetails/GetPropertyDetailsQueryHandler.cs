@@ -10,14 +10,13 @@ using ConsultantWebPage.Domain.Interfaces;
 namespace ConsultantWebPage.Application.UseCases.RealEstate.Queries.GetPropertyDetails;
 
 /// <summary>
-/// Criei este handler para consultar
-/// um imóvel disponível publicamente.
+/// Consulta os detalhes públicos de um imóvel.
 ///
-/// Confirmo que o anúncio pertence
-/// ao consultor indicado e está ativo.
+/// O imóvel é identificado pelo seu RealEstateId.
+/// Apenas devolve imóveis ativos.
 ///
-/// Não devolvo anúncios inativos
-/// nem informações internas de gestão.
+/// Não expõe imóveis inativos nem informações
+/// internas de gestão.
 /// </summary>
 public sealed class GetPropertyDetailsQueryHandler
     : IQueryHandler<
@@ -39,15 +38,16 @@ public sealed class GetPropertyDetailsQueryHandler
         ArgumentNullException.ThrowIfNull(query);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (query.ConsultantId <= 0 ||
-            query.RealEstateId <= 0)
+        // Valida apenas o identificador do imóvel.
+        if (query.RealEstateId <= 0)
         {
             return Result<RealEstateResponseDto>.Failure(
                 Error.Validation(
                     ErrorCodes.Input.Invalid,
-                    "Os identificadores são inválidos."));
+                    "O identificador do imóvel é inválido."));
         }
 
+        // Obtém o imóvel através do repositório.
         var result = await _unitOfWork.RealEstates
             .GetByIdAsync(query.RealEstateId);
 
@@ -59,10 +59,9 @@ public sealed class GetPropertyDetailsQueryHandler
 
         var property = result.Value!;
 
-        // Oculto imóveis inativos e imóveis
-        // de outros consultores.
-        if (!property.GetIsActive() ||
-            property.ConsultantId != query.ConsultantId)
+        // Apenas imóveis ativos podem ser
+        // consultados publicamente.
+        if (!property.GetIsActive())
         {
             return Result<RealEstateResponseDto>.Failure(
                 Error.NotFound(

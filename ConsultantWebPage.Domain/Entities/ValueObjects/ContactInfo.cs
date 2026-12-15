@@ -1,21 +1,15 @@
+
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using ConsultantWebPage.Domain.Common;
 
 namespace ConsultantWebPage.Domain.Entities.ValueObjects;
 
 /// <summary>
-/// Criei este Value Object para representar os dados
-/// de contacto utilizados no domínio da aplicação.
-///
-/// O objetivo é garantir que o email e o número de
-/// telefone possuem formatos válidos e consistentes.
-///
-/// Como é um Value Object, não possui identidade própria
-/// e os seus valores não devem ser alterados diretamente.
-///
-/// Sempre que precisar de outros dados de contacto,
-/// deverá ser criada uma nova instância.
+/// Representa e valida os contactos de uma pessoa.
+/// O email é obrigatório e o telefone é opcional.
+/// Quando fornecido, o telefone é normalizado.
 /// </summary>
 public class ContactInfo : ValueObject
 {
@@ -38,22 +32,25 @@ public class ContactInfo : ValueObject
     );
 
     public string Email { get; private set; }
-    public string PhoneNumber { get; private set; }
 
-    // Construtor privado para o EF e para o Factory Method
+    public string? PhoneNumber { get; private set; }
+
     private ContactInfo()
     {
         Email = null!;
-        PhoneNumber = null!;
     }
 
-    private ContactInfo(string email, string phoneNumber)
+    private ContactInfo(
+        string email,
+        string? phoneNumber)
     {
         Email = email;
         PhoneNumber = phoneNumber;
     }
 
-    public static Result<ContactInfo> Create(string email, string phoneNumber)
+    public static Result<ContactInfo> Create(
+        string email,
+        string? phoneNumber)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
@@ -63,15 +60,8 @@ public class ContactInfo : ValueObject
             );
         }
 
-        if (string.IsNullOrWhiteSpace(phoneNumber))
-        {
-            return Error.Validation(
-                ErrorCodes.Input.Missing,
-                "O telefone é obrigatório."
-            );
-        }
-
-        var normalizedEmail = email.Trim().ToLowerInvariant();
+        string normalizedEmail =
+            email.Trim().ToLowerInvariant();
 
         if (normalizedEmail.Length > MaxEmailLength)
         {
@@ -86,6 +76,14 @@ public class ContactInfo : ValueObject
             return Error.Validation(
                 ErrorCodes.Input.EmailFormat,
                 "O formato do email é inválido."
+            );
+        }
+
+        // A ausência de telefone é válida.
+        if (string.IsNullOrWhiteSpace(phoneNumber))
+        {
+            return Result<ContactInfo>.Success(
+                new ContactInfo(normalizedEmail, null)
             );
         }
 
@@ -107,7 +105,8 @@ public class ContactInfo : ValueObject
             );
         }
 
-        string? normalizedPhone = NormalizePhoneNumber(phoneInput);
+        string? normalizedPhone =
+            NormalizePhoneNumber(phoneInput);
 
         if (normalizedPhone is null)
         {
@@ -119,38 +118,42 @@ public class ContactInfo : ValueObject
         }
 
         return Result<ContactInfo>.Success(
-            new ContactInfo(normalizedEmail, normalizedPhone)
+            new ContactInfo(
+                normalizedEmail,
+                normalizedPhone
+            )
         );
     }
 
-    private static string? NormalizePhoneNumber(string phone)
+    private static string? NormalizePhoneNumber(
+        string phone)
     {
-        // Removo apenas os separadores permitidos.
         string normalized = Regex.Replace(
             phone,
             @"[\s().-]",
             string.Empty
         );
 
-        // Converto prefixos internacionais 00 em +.
-        if (normalized.StartsWith("00", StringComparison.Ordinal))
+        if (normalized.StartsWith(
+            "00",
+            StringComparison.Ordinal))
         {
             normalized = "+" + normalized[2..];
         }
-        else if (!normalized.StartsWith("+", StringComparison.Ordinal))
+        else if (!normalized.StartsWith(
+            "+",
+            StringComparison.Ordinal))
         {
             if (normalized.Length == 9)
             {
-                // Número nacional português.
                 normalized = "+351" + normalized;
             }
             else if (
                 normalized.Length == 12 &&
-                normalized.StartsWith("351", StringComparison.Ordinal)
-            )
+                normalized.StartsWith(
+                    "351",
+                    StringComparison.Ordinal))
             {
-                // Número português com indicativo,
-                // mas sem o sinal +.
                 normalized = "+" + normalized;
             }
             else
@@ -159,7 +162,6 @@ public class ContactInfo : ValueObject
             }
         }
 
-        // Confirmo a estrutura internacional.
         if (!InternationalPhoneRegex.IsMatch(normalized))
         {
             return null;
@@ -168,7 +170,8 @@ public class ContactInfo : ValueObject
         return normalized;
     }
 
-    protected override IEnumerable<object?> GetEqualityComponents()
+    protected override IEnumerable<object?>
+        GetEqualityComponents()
     {
         yield return Email;
         yield return PhoneNumber;

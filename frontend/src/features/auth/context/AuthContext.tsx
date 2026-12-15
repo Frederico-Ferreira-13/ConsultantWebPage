@@ -1,8 +1,7 @@
-
 import { createContext, useState } from "react";
 import type { ReactNode } from "react";
 
-import { API_BASE_URL } from "../config/api";
+import { API_BASE_URL } from "../../../config/api";
 
 import type {
   AuthContextValue,

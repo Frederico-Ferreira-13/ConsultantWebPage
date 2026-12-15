@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 
 import { Link } from "react-router-dom";
 
-import { API_BASE_URL as API_BASE } from "../config/api";
+import { API_BASE_URL as API_BASE } from "../../../config/api";
 
 // ==========================================
 // TIPOS

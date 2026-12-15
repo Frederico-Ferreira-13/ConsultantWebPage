@@ -33,12 +33,12 @@ public sealed class DatabaseSeeder
 
         if (!string.Equals(
             databaseName,
-            "ConsultantWebPage_EFCore_Test",
+            "ConsultantWebPage",
             StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
                 "O seeding está autorizado apenas na base " +
-                "ConsultantWebPage_EFCore_Test.");
+                "ConsultantWebPage.");
         }
 
         if (!await _context.Database.CanConnectAsync(
@@ -51,10 +51,11 @@ public sealed class DatabaseSeeder
         await SeedRolesAsync(cancellationToken);
         await SeedRealEstateTypesAsync(cancellationToken);
         await SeedCategoriesAsync(cancellationToken);
+        await SeedCitiesAsync(cancellationToken);
     }
 
     private async Task SeedRolesAsync(
-    CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         foreach (string roleName in AppRoles.All)
         {
@@ -212,5 +213,52 @@ public sealed class DatabaseSeeder
             await _context.SaveChangesAsync(
                 cancellationToken);
         }
+    }
+
+    private async Task SeedCitiesAsync(
+        CancellationToken cancellationToken)
+    {
+        // Cidades iniciais para desenvolvimento.
+        // Podemos ampliar esta lista posteriormente.
+        var initialCities = new (string Name, string District)[]
+        {
+            ("Almada", "Setúbal"),
+            ("Seixal", "Setúbal"),
+            ("Setúbal", "Setúbal"),
+            ("Lisboa", "Lisboa"),
+            ("Sintra", "Lisboa"),
+            ("Cascais", "Lisboa"),
+            ("Oeiras", "Lisboa"),
+            ("Amadora", "Lisboa"),
+            ("Odivelas", "Lisboa"),
+            ("Loures", "Lisboa")
+        };
+
+        foreach (var (name, district) in initialCities)
+        {
+            // Evito duplicar a mesma cidade no distrito.
+            bool exists = await _context
+                .Set<City>()
+                .AnyAsync(
+                    city => city.CityName == name &&
+                            city.DistrictName == district,
+                    cancellationToken);
+
+            if (exists)
+                continue;
+
+            // Crio a cidade utilizando o Domain.
+            var result = City.Create(name, district);
+
+            if (!result.IsSuccessful)
+            {
+                throw new InvalidOperationException(
+                    $"Não foi possível criar a cidade '{name}'.");
+            }
+
+            _context.Set<City>().Add(result.Value!);
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 }

@@ -5,6 +5,8 @@ using ConsultantWebPage.Application.Common.Behaviors;
 using ConsultantWebPage.Application.Common.Interfaces;
 using ConsultantWebPage.Application.UseCases.PropertyEvaluations.Common;
 using ConsultantWebPage.Domain.Common;
+using ConsultantWebPage.Domain.Entities;
+using ConsultantWebPage.Domain.Enums;
 using ConsultantWebPage.Domain.Interfaces;
 using PropertyEvaluationEntity =
     ConsultantWebPage.Domain.Entities.PropertyEvaluations;
@@ -12,21 +14,18 @@ using PropertyEvaluationEntity =
 namespace ConsultantWebPage.Application.UseCases.PropertyEvaluations.Commands.RequestEvaluation;
 
 /// <summary>
-/// Criei este handler para registar
-/// pedidos públicos de avaliação imobiliária.
+/// Regista pedidos públicos de avaliação imobiliária.
 ///
-/// Utilizo a entidade PropertyEvaluations
-/// para validar os dados introduzidos.
+/// Valido os dados através do Domain,
+/// verifico o consultor destinatário
+/// e impeço pedidos pendentes duplicados.
 ///
-/// Verifico a existência e a disponibilidade
-/// do consultor destinatário.
+/// Quando a avaliação é registada,
+/// crio também uma notificação destinada
+/// ao consultor responsável.
 ///
-/// Também verifico se já existe
-/// um pedido pendente do mesmo contacto
-/// para o mesmo consultor.
-///
-/// Utilizo TransactionalHandlerBase
-/// para confirmar a persistência.
+/// As duas entidades são persistidas
+/// através da mesma transação.
 /// </summary>
 public sealed class RequestEvaluationCommandHandler
     : TransactionalHandlerBase,
@@ -46,8 +45,10 @@ public sealed class RequestEvaluationCommandHandler
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Crio a entidade através do Domain.
-        // Não aceito um UserId enviado pelo visitante.
+        // ==========================================
+        // 1. CRIAR A AVALIAÇÃO
+        // ==========================================
+
         var createResult = PropertyEvaluationEntity.Create(
             consultantId: command.ConsultantId,
             clientName: command.ClientName,
@@ -68,8 +69,10 @@ public sealed class RequestEvaluationCommandHandler
         PropertyEvaluationEntity evaluation =
             createResult.Value!;
 
-        // Confirmo que o destinatário é
-        // um consultor válido e disponível.
+        // ==========================================
+        // 2. VALIDAR O CONSULTOR
+        // ==========================================
+
         var consultantResult =
             await PropertyEvaluationAccess.ValidateConsultantAsync(
                 _unitOfWork,
@@ -80,8 +83,10 @@ public sealed class RequestEvaluationCommandHandler
             return Result.Failure(consultantResult.Error);
         }
 
-        // Verifico os pedidos pendentes
-        // para este consultor e contacto.
+        // ==========================================
+        // 3. VERIFICAR PEDIDOS PENDENTES
+        // ==========================================
+
         var pendingResult =
             await _unitOfWork.PropertiesEvaluations
                 .ExistsPendingByContactAsync(
@@ -102,21 +107,70 @@ public sealed class RequestEvaluationCommandHandler
                     "para este contacto e consultor."));
         }
 
-        // Persisto a entidade apenas depois
-        // de todas as validações.
+        // ==========================================
+        // 4. CRIAR A NOTIFICAÇÃO
+        // ==========================================
+
+        // Utilizo o mesmo destinatário
+        // que foi validado para a avaliação.
+        //
+        // Não incluo dados pessoais do cliente
+        // na mensagem da notificação.
+
+        var notificationResult = Notification.Create(
+            recipientUserId: evaluation.ConsultantId,
+            title: "Novo pedido de avaliação",
+            message:
+                "Recebeu um novo pedido de avaliação imobiliária. " +
+                "Consulte a área de avaliações para analisar o pedido.",
+            type: NotificationType.PropertyEvaluationRequested,
+            relatedEntityId: null);
+
+        if (!notificationResult.IsSuccessful)
+        {
+            return Result.Failure(notificationResult.Error);
+        }
+
+        Notification notification =
+            notificationResult.Value!;
+
+        // ==========================================
+        // 5. PERSISTÊNCIA TRANSACIONAL
+        // ==========================================
+
         return await ExecuteInTransactionAsync(
             async () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var addResult =
+                // Guardo a avaliação.
+                var addEvaluationResult =
                     await _unitOfWork.PropertiesEvaluations
                         .AddAsync(evaluation);
 
-                if (!addResult.IsSuccessful)
+                if (!addEvaluationResult.IsSuccessful)
                 {
-                    return Result.Failure(addResult.Error);
+                    return Result.Failure(
+                        addEvaluationResult.Error);
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // Guardo a notificação
+                // na mesma unidade de trabalho.
+                var addNotificationResult =
+                    await _unitOfWork.Notifications
+                        .AddAsync(notification);
+
+                if (!addNotificationResult.IsSuccessful)
+                {
+                    return Result.Failure(
+                        addNotificationResult.Error);
+                }
+
+                // O TransactionalHandlerBase
+                // executará CommitAsync()
+                // depois do sucesso.
 
                 return Result.Success(
                     "Pedido de avaliação registado com sucesso.");

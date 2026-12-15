@@ -68,12 +68,12 @@ public sealed class UpdatePropertyStatusCommandHandler
 
         // Apenas o administrador ou o consultor
         // responsável podem modificar o imóvel.
-        if (!actorResult.Value!.CanManage(property))
+        if (!actorResult.Value!.CanPublish(property))
         {
             return Result.Failure(
                 Error.Forbidden(
                     ErrorCodes.Auth.Forbidden,
-                    "Não tem permissão para alterar este imóvel."));
+                    "Não tem permissão para ativar ou desativar imóveis."));
         }
 
         // Evito uma transação desnecessária.

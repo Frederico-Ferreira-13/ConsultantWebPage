@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ConsultantWebPage.Application.Common.Interfaces;
 using ConsultantWebPage.Application.Common.Services;
+using ConsultantWebPage.Application.Common.Website;
 
 namespace ConsultantWebPage.Application;
 
@@ -23,20 +24,35 @@ public static class DependencyInjection
     /// <summary>
     /// Defini este método de extensão para
     /// registar os serviços da Application.
-///
-/// Utilizo AddScoped para criar instâncias
-/// por âmbito de execução, compatíveis
-/// com a utilização de DbContext e UnitOfWork.
-/// </summary>
+    ///
+    /// Utilizo AddScoped para criar instâncias
+    /// por âmbito de execução, compatíveis
+    /// com a utilização de DbContext e UnitOfWork.
+    /// </summary>
     public static IServiceCollection AddApplication(
         this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // Testimonials - Commands
+        // ==========================================
+        // UTILIZADOR AUTENTICADO
+        // ==========================================
+
         services.TryAddScoped<
             ICurrentUserService,
             CurrentUserService>();
+
+        // ==========================================
+        // PROPRIETÁRIO DO WEBSITE
+        // ==========================================
+
+        services.TryAddScoped<
+            IWebsiteOwnerResolver,
+            WebsiteOwnerResolver>();
+
+        // ==========================================
+        // COMMANDS E QUERIES
+        // ==========================================
 
         RegisterHandlers(services);
 

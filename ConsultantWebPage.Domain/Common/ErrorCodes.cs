@@ -67,4 +67,9 @@ public class ErrorCodes
     {
         public const string Error = "Server.Error";
     }
+
+    public static class User
+    {
+        public const string NotFound = "USER.NOT_FOUND";
+    }
 }

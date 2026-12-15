@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { PropertyCardProps } from "../../types/property";
+import type { PropertyCardProps } from "../types/property";
 
 import {
   VideoModal,

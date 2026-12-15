@@ -1,7 +1,12 @@
 <Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
   <Project Path="ConsultantWebPage.API/ConsultantWebPage.API.csproj" />
-  <Project Path="ConsultantWebPage.Contracts/ConsultantWebPage.Contracts.csproj" />
-  <Project Path="ConsultantWebPage.Core/ConsultantWebPage.Core.csproj" />
-  <Project Path="ConsultantWebPage.Repo/ConsultantWebPage.Repo.csproj" />
-  <Project Path="ConsultantWebPage.Services/ConsultantWebPage.Services.csproj" />
+  <Project Path="ConsultantWebPage.Application/ConsultantWebPage.Application.csproj" />
+  <Project Path="ConsultantWebPage.Domain/ConsultantWebPage.Domain.csproj" />
+  <Project Path="ConsultantWebPage.Infrastructure/ConsultantWebPage.Infrastructure.csproj" />
+  <Project Path="ConsultantWebPage.UnitTests/ConsultantWebPage.UnitTests.csproj" />
 </Solution>

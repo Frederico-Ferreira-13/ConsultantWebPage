@@ -12,6 +12,15 @@ import { ProtectedRoute } from "../features/auth/routes/ProtectedRoute";
 import { AdminRoute } from "../features/auth/routes/AdminRoute";
 import { ClientRoute } from "../features/auth/routes/ClientRoute";
 
+import { ConsultantRoute } from
+  "../features/auth/routes/ConsultantRoute";
+
+import ConsultantLayout from
+  "../layouts/ConsultantLayout";
+
+import ConsultantOverview from
+  "../pages/consultant/ConsultantOverview";
+
 import Navbar from "../shared/components/Navbar";
 
 // ==========================================
@@ -213,88 +222,95 @@ export default function App() {
           </Route>
 
           {/* =================================
-              ROTAS ADMINISTRATIVAS
-             ================================= */}
+                ROTAS ADMINISTRATIVAS
+              ================================= */}
 
-          <Route element={<AdminRoute />}>
-
-            <Route
-              path="/admin"
-              element={<AdminLayout />}
-            >
-
+            <Route element={<AdminRoute />}>
               <Route
-                index
-                element={<Overview />}
-              />
+                path="/admin"
+                element={<AdminLayout />}
+              >
+                <Route
+                  index
+                  element={<Overview />}
+                />
 
-              <Route
-                path="gestaoimoveis"
-                element={<AdminProperties />}
-              />
+                <Route
+                  path="gestaoimoveis"
+                  element={<AdminProperties />}
+                />
 
-              <Route
-                path="testemunhos"
-                element={<AdminTestimonials />}
-              />
+                <Route
+                  path="testemunhos"
+                  element={<AdminTestimonials />}
+                />
 
-              <Route
-                path="posts"
-                element={<AdminPosts />}
-              />
+                <Route
+                  path="posts"
+                  element={<AdminPosts />}
+                />
 
-              <Route
-                path="sobre-mim"
-                element={<AdminAboutMe />}
-              />
+                <Route
+                  path="sobre-mim"
+                  element={<AdminAboutMe />}
+                />
 
-              <Route
-                path="disc"
-                element={<AdminDisc />}
-              />
+                <Route
+                  path="disc"
+                  element={<AdminDisc />}
+                />
 
-              <Route
-                path="leads"
-                element={<Leads />}
-              />
+                <Route
+                  path="leads"
+                  element={<Leads />}
+                />
 
-              <Route
-                path="avaliacoes"
-                element={<AdminEvaluations />}
-              />
+                <Route
+                  path="avaliacoes"
+                  element={<AdminEvaluations />}
+                />
 
-              <Route
-                path="clientes"
-                element={<Clients />}
-              />
+                <Route
+                  path="clientes"
+                  element={<Clients />}
+                />
 
-              <Route
-                path="definicoes"
-                element={<AdminSettings />}
-              />
+                <Route
+                  path="definicoes"
+                  element={<AdminSettings />}
+                />
 
-              <Route
-                path="visitas"
-                element={<AdminPropertyVisits />}
-              />
-
+                <Route
+                  path="visitas"
+                  element={<AdminPropertyVisits />}
+                />
+              </Route>
             </Route>
 
-          </Route>
+            {/* =================================
+                DASHBOARD DO CONSULTOR
+              ================================= */}
 
-          {/* =================================
-              ROTA NÃO ENCONTRADA
-             ================================= */}
+            <Route element={<ConsultantRoute />}>
+              <Route
+                path="/consultant"
+                element={<ConsultantLayout />}
+              >
+                <Route
+                  index
+                  element={<ConsultantOverview />}
+                />
+              </Route>
+            </Route>
 
-          <Route
-            path="*"
-            element={
-              <Navigate
-                to="/"
-                replace
-              />
-            }
-          />
+            {/* =================================
+                ROTA NÃO ENCONTRADA
+              ================================= */}
+
+            <Route
+              path="*"
+              element={<Navigate to="/" replace />}
+            />
 
         </Routes>
       </BrowserRouter>

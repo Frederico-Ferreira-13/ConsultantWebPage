@@ -6,7 +6,7 @@ public sealed record UserResponseDto(
     string FullName,
     string UserName,
     string Email,
-    string PhoneNumber,
+    string? PhoneNumber,
     string? ProfilePicture,
     string? FacebookUrl,
     string? InstagramUrl,

@@ -1,4 +1,3 @@
-
 using ConsultantWebPage.API.Contracts.Requests.RealEstate;
 using ConsultantWebPage.API.Extensions;
 using ConsultantWebPage.Application.Common.Interfaces;
@@ -17,6 +16,11 @@ using ConsultantWebPage.Application.UseCases.RealEstateCategories.Commands.SyncP
 using ConsultantWebPage.Application.UseCases.RealEstateCategories.DTOs;
 using ConsultantWebPage.Application.UseCases.RealEstateCategories.Queries.GetCategoriesByProperty;
 using ConsultantWebPage.Application.UseCases.RealEstate.Commands.UpdatePropertyStatus;
+using ConsultantWebPage.Application.UseCases.RealEstate.Queries.SearchManagementProperties;
+using ConsultantWebPage.Application.UseCases.PropertyVisits.Commands.RequestPropertyVisit;
+using ConsultantWebPage.Application.UseCases.PropertyVisits.DTOs;
+using ConsultantWebPage.API.Contracts.Requests.Leads;
+using ConsultantWebPage.Application.UseCases.Leads.Commands.CreateLead;
 using ConsultantWebPage.Domain.Common;
 using ConsultantWebPage.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -89,6 +93,17 @@ public sealed class RealEstateController : ControllerBase
         UpdatePropertyStatusCommand,
         Result> _updateStatus;
 
+    private readonly IQueryHandler<
+        SearchManagementPropertiesQuery,
+        Result<PagedResult<RealEstateManagementDto>>> _searchManagement;
+
+    private readonly ICommandHandler<
+        RequestPropertyVisitCommand,
+        Result<PropertyVisitResponseDto>> _requestPropertyVisit;
+
+    private readonly ICommandHandler<
+        CreateLeadCommand, Result> _createLead;
+
     /// <summary>
     /// Recebo os handlers através de injeção
     /// de dependências.
@@ -140,7 +155,18 @@ public sealed class RealEstateController : ControllerBase
 
         ICommandHandler<
             UpdatePropertyStatusCommand,
-            Result> updateStatus)
+            Result> updateStatus,
+            
+        IQueryHandler<
+            SearchManagementPropertiesQuery,
+            Result<PagedResult<RealEstateManagementDto>>> searchManagement,
+        
+        ICommandHandler<
+            RequestPropertyVisitCommand,
+            Result<PropertyVisitResponseDto>> requestPropertyVisit,
+        
+        ICommandHandler<
+            CreateLeadCommand, Result> createLead)
     {
         _getAll = getAll
             ?? throw new ArgumentNullException(nameof(getAll));
@@ -177,6 +203,17 @@ public sealed class RealEstateController : ControllerBase
 
         _updateStatus = updateStatus
             ?? throw new ArgumentNullException(nameof(updateStatus));
+
+        _searchManagement = searchManagement
+            ?? throw new ArgumentNullException(nameof(searchManagement));
+
+        _requestPropertyVisit = requestPropertyVisit
+            ?? throw new ArgumentNullException(
+                nameof(requestPropertyVisit));
+
+        _createLead = createLead
+            ?? throw new ArgumentNullException(
+                nameof(createLead));
     }
 
     /// <summary>
@@ -191,6 +228,13 @@ public sealed class RealEstateController : ControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
+        Console.WriteLine(
+            $"[DEBUG CONTROLLER] " +
+            $"QueryString={Request.QueryString}, " +
+            $"ConsultantId={consultantId}, " +
+            $"Page={page}, " +
+            $"PageSize={pageSize}");
+            
         var query = new GetAllActivePropertyDetailsQuery(
             consultantId,
             page,
@@ -365,29 +409,7 @@ public sealed class RealEstateController : ControllerBase
             return this.ToHttpError(result);
 
         return NoContent();
-    }
-
-    /// <summary>
-    /// Recebe um pedido de informação
-    /// relacionado com determinado imóvel.
-    ///
-    /// Pendente: criar o respetivo Use Case.
-    /// </summary>
-    [AllowAnonymous]
-    [HttpPost("{id:int}/information")]
-    public IActionResult RequestInformation(
-        [FromRoute] int id,
-        [FromBody] RequestInformationRequest request)
-    {
-        return StatusCode(
-            StatusCodes.Status501NotImplemented,
-            new
-            {
-                message =
-                    "O pedido de informação ainda " +
-                    "não tem um Use Case implementado."
-            });
-    }
+    }    
 
     /// <summary>
     /// Permite solicitar o agendamento
@@ -397,18 +419,25 @@ public sealed class RealEstateController : ControllerBase
     /// </summary>
     [Authorize]
     [HttpPost("{id:int}/visit")]
-    public IActionResult ScheduleVisit(
+    public async Task<IActionResult> ScheduleVisit(
         [FromRoute] int id,
-        [FromBody] ScheduleVisitRequest request)
+        [FromBody] ScheduleVisitRequest request,
+        CancellationToken cancellationToken)
     {
+        var command = new RequestPropertyVisitCommand(
+            id,
+            request.PreferredDate);
+
+        var result = await _requestPropertyVisit.HandleAsync(
+            command,
+            cancellationToken);
+
+         if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
         return StatusCode(
-            StatusCodes.Status501NotImplemented,
-            new
-            {
-                message =
-                    "O agendamento de visitas ainda " +
-                    "não está implementado na Application."
-            });
+            StatusCodes.Status201Created,
+            result.Value);
     }
 
     /// <summary>
@@ -591,5 +620,75 @@ public sealed class RealEstateController : ControllerBase
             return this.ToHttpError(result);
 
         return Ok(result.Value);
+    }
+
+
+    /// <summary>
+    /// Consulta os imóveis associados ao utilizador
+    /// autenticado para a área de gestão.
+    ///
+    /// Ao contrário da pesquisa pública,
+    /// permite devolver imóveis ativos e inativos.
+    ///
+    /// O Handler determina o âmbito da consulta
+    /// e valida as permissões do utilizador.
+    /// </summary>
+    [Authorize(Roles = AppRoles.AdminOrConsultant)]
+    [HttpGet("management")]
+    public async Task<IActionResult> GetManagementProperties(
+        [FromQuery] string? searchTerm,
+        [FromQuery] int? cityId,
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new SearchManagementPropertiesQuery(
+            SearchTerm: searchTerm,
+            CityId: cityId,
+            Status: status,
+            Page: page,
+            PageSize: pageSize);
+
+        var result = await _searchManagement.HandleAsync(
+            query,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+            return this.ToHttpError(result);
+
+        return Ok(result.Value);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("{id:int}/information")]
+    public async Task<IActionResult> RequestInformation(
+        [FromRoute] int id,
+        [FromBody] CreateLeadRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new CreateLeadCommand(
+            id,
+            null,
+            request.ClientName,
+            request.Email,
+            request.Phone,
+            request.Message
+        );
+
+        var result = await _createLead.HandleAsync(
+            command,
+            cancellationToken
+        );
+
+        if (!result.IsSuccessful)
+        {
+            return this.ToHttpError(result);
+        }
+
+        return Ok(new
+        {
+            message = result.Message
+        });
     }
 }

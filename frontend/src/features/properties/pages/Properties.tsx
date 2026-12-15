@@ -12,15 +12,13 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import { getPropertiesWithPreview } from "../services/propertyService";
+import { getPropertiesWithPreview } from "../services/propertyPreviewService";
 
 import PropertyCard, {
   VideoModal,
 } from "../components/PropertyCard";
 
-import type {
-  Property,
-} from "../types/property";
+import type { Property } from "../types/property";
 
 // ==========================================
 // TIPOS

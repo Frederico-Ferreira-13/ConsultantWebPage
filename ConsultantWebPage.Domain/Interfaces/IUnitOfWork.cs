@@ -48,6 +48,10 @@ public interface IUnitOfWork : IDisposable
 
     IRealEstateMediaRepository RealEstatesMedia { get; }
 
+
+    ILeadAssignmentHistoryRepository LeadAssignmentHistories { get; }
+
+
     ILeadRepository Leads { get; }
 
     IPropertyEvaluationRepository PropertiesEvaluations
@@ -59,9 +63,17 @@ public interface IUnitOfWork : IDisposable
 
     ICommentRepository Comments { get; }
 
+    IConsultantInvitationRepository ConsultantInvitations { get; }
+
+    IInvitationOutboxRepository InvitationOutbox { get; }
+
+    INotificationRepository Notifications { get; }
+
     IRatingRepository Rating { get; }
 
     IPostRepository Posts { get; }
+
+    IPropertyVisitRepository PropertyVisits { get; }
 
     ITestimonialsRepository Testimonials { get; }
 
@@ -102,4 +114,7 @@ public interface IUnitOfWork : IDisposable
     /// os recursos associados à transação.
     /// </summary>
     void Rollback();
+
+    Task<int> SaveChangesAsync(
+        CancellationToken cancellationToken = default);
 }

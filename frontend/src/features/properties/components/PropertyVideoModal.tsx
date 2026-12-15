@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import type {
   PropertyVideoModalProps,
-} from "../../types/property";
+} from "../types/property";
 
 // ==========================================
 // TIPOS

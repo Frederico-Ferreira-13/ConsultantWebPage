@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { useAuth } from "../features/auth/hooks/useAuth";
+import { useAuth } from "../../features/auth/hooks/useAuth";
+
+import { ROLE_IDS } from "../../config/roles";
 
 interface NavLinkProps {
   to: string;
@@ -33,21 +35,28 @@ export default function Navbar() {
   // Mantemos temporariamente o contrato atual.
   // Posteriormente será substituído por uma role
   // normalizada devolvida pelo Backend.
-  const ADMIN_ROLE_ID = 8;
-  const CLIENT_ROLE_ID = 10;
+  const isAdmin =
+    user?.usersRoleId === ROLE_IDS.ADMIN;
 
-  const isAdmin = user?.usersRoleId === ADMIN_ROLE_ID;
-  const isClient = user?.usersRoleId === CLIENT_ROLE_ID;  
+  const isConsultant =
+    user?.usersRoleId === ROLE_IDS.CONSULTANT;
+
+  const isClient =
+    user?.usersRoleId === ROLE_IDS.CLIENT;
 
   const dashboardLink = isAdmin
     ? "/admin"
-    : isClient
-      ? "/dashboard/favoritos"
+    : isConsultant
+      ? "/consultant"
+      : isClient
+        ? "/dashboard/favoritos"
       : "/";
 
   const dashboardLabel = isAdmin
     ? "Painel Admin"
-    : isClient
+    : isConsultant
+      ? "Painel do Consultor"
+      : isClient
       ? "Área Pessoal"
       : "Página Inicial";
 

@@ -1,23 +1,42 @@
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
+using ConsultantWebPage.API.Middleware;
 using ConsultantWebPage.Application;
+using ConsultantWebPage.Application.Common.Website;
 using ConsultantWebPage.Infrastructure;
 using ConsultantWebPage.Infrastructure.Auth;
-using ConsultantWebPage.API.Middleware;
 using ConsultantWebPage.Infrastructure.Persistence.Seeding;
+using ConsultantWebPage.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Microsoft.EntityFrameworkCore;
+
+// ======================================================
+// 1. CONFIGURAÇÃO INICIAL
+// ======================================================
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.Configure<WebsiteOwnerSettings>(
+    builder.Configuration.GetSection("Website"));
+
+// Registo dos serviços da camada Application.
 builder.Services.AddApplication();
 
+// Registo dos serviços da camada Infrastructure.
+// Inclui DbContext, UnitOfWork, repositórios e segurança.
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Permite aceder ao utilizador autenticado
+// através do contexto HTTP.
 builder.Services.AddHttpContextAccessor();
+
+
+// ======================================================
+// 2. CONFIGURAÇÃO JWT
+// ======================================================
 
 JwtSettings jwtSettings = builder.Configuration
     .GetSection("JwtSettings")
@@ -34,20 +53,18 @@ builder.Services
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
-                // Confirmo que o token foi emitido
-                // pela entidade esperada.
+                // Valida o emissor do token.
                 ValidateIssuer = true,
                 ValidIssuer = jwtSettings.Issuer,
 
-                // Confirmo que o token se destina
-                // à nossa aplicação.
+                // Valida a aplicação destinatária.
                 ValidateAudience = true,
                 ValidAudience = jwtSettings.Audience,
 
-                // Confirmo a validade temporal.
+                // Verifica a validade temporal.
                 ValidateLifetime = true,
 
-                // Confirmo a assinatura do token.
+                // Valida a assinatura.
                 ValidateIssuerSigningKey = true,
 
                 IssuerSigningKey =
@@ -55,18 +72,21 @@ builder.Services
                         Encoding.UTF8.GetBytes(
                             jwtSettings.SecurityKey)),
 
-                // Identifico o utilizador e o seu perfil
-                // através dos claims criados no TokenService.
+                // Identifica o utilizador e o perfil.
                 NameClaimType = ClaimTypes.Name,
                 RoleClaimType = ClaimTypes.Role,
 
-                // Mantenho a tolerância atual
-                // de cinco minutos.
+                // Tolerância de cinco minutos.
                 ClockSkew = TimeSpan.FromMinutes(5)
             };
     });
 
 builder.Services.AddAuthorization();
+
+
+// ======================================================
+// 3. CONFIGURAÇÃO CORS
+// ======================================================
 
 builder.Services.AddCors(options =>
 {
@@ -81,34 +101,35 @@ builder.Services.AddCors(options =>
     });
 });
 
+
+// ======================================================
+// 4. CONTROLLERS E SERIALIZAÇÃO JSON
+// ======================================================
+
 builder.Services
     .AddControllers()
     .AddJsonOptions(options =>
     {
-        // Mantenho temporariamente esta proteção
-        // enquanto existem Controllers que ainda
-        // devolvem entidades do Domain.
+        // Proteção temporária contra ciclos.
         //
-        // Quando todos utilizarem DTOs,
-        // poderemos eliminar esta configuração.
+        // Quando todos os Controllers devolverem
+        // apenas DTOs, poderemos remover isto.
         options.JsonSerializerOptions.ReferenceHandler =
             ReferenceHandler.IgnoreCycles;
     });
 
 
 // ======================================================
-// 7. SWAGGER / OPENAPI
+// 5. SWAGGER / OPENAPI
 // ======================================================
 
-// Permito a documentação dos endpoints.
 builder.Services.AddEndpointsApiExplorer();
 
 const string SecuritySchemeId = "Bearer";
 
 builder.Services.AddSwaggerGen(options =>
 {
-    // Defino o esquema de autenticação JWT
-    // utilizado nos pedidos do Swagger.
+    // Autenticação JWT no Swagger.
     options.AddSecurityDefinition(
         SecuritySchemeId,
         new OpenApiSecurityScheme
@@ -122,8 +143,8 @@ builder.Services.AddSwaggerGen(options =>
                 "Introduz o token JWT para autenticação."
         });
 
-    // Associo o esquema de segurança
-    // à documentação dos endpoints.
+    // Aplica o esquema de segurança
+    // aos endpoints documentados.
     options.AddSecurityRequirement(document =>
         new OpenApiSecurityRequirement
         {
@@ -137,66 +158,106 @@ builder.Services.AddSwaggerGen(options =>
 
 
 // ======================================================
-// 8. BUILD
+// 6. CONSTRUIR A APLICAÇÃO
 // ======================================================
 
 var app = builder.Build();
+
+
+// ======================================================
+// 7. INICIALIZAÇÃO DA BASE DE DADOS
+//    APENAS EM DESENVOLVIMENTO
+// ======================================================
 
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
 
+    // ==============================================
+    // 7.1. IDENTIFICAR BASE DE DADOS
+    // ==============================================
+
     var db = scope.ServiceProvider
-        .GetRequiredService<
-            ConsultantWebPage.Infrastructure.Repositories.ApplicationDbContext>();
+        .GetRequiredService<ApplicationDbContext>();
 
     Console.WriteLine(
-        $"[DEBUG] Base de dados utilizada: {db.Database.GetDbConnection().Database}");
+        $"[DEV] Base de dados utilizada: " +
+        $"{db.Database.GetDbConnection().Database}");
+
+    // ==============================================
+    // 7.2. SEED DOS DADOS DE REFERÊNCIA
+    // ==============================================
+
+    if (app.Configuration.GetValue<bool>(
+        "DatabaseSeeding:Enabled"))
+    {
+        var databaseSeeder = scope.ServiceProvider
+            .GetRequiredService<DatabaseSeeder>();
+
+        await databaseSeeder.SeedAsync();
+
+        Console.WriteLine(
+            "[SEED] Dados de referência inicializados.");
+    }
+
+    // ==============================================
+    // 7.3. SEED DO ADMINISTRADOR INICIAL
+    // ==============================================
+
+    if (app.Configuration.GetValue<bool>(
+        "DevelopmentAdmin:Enabled"))
+    {
+        var adminSeeder = scope.ServiceProvider
+            .GetRequiredService<DevelopmentAdminSeeder>();
+
+        await adminSeeder.SeedAsync();
+
+        Console.WriteLine(
+            "[SEED] Inicialização do administrador concluída.");
+    }
 }
 
-if (app.Environment.IsDevelopment() &&
-    app.Configuration.GetValue<bool>("DatabaseSeeding:Enabled"))
-{
-    using var scope = app.Services.CreateScope();
 
-    var seeder = scope.ServiceProvider
-        .GetRequiredService<DatabaseSeeder>();
-
-    await seeder.SeedAsync();
-}
+// ======================================================
+// 8. TRATAMENTO GLOBAL DE EXCEÇÕES
+// ======================================================
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 
 // ======================================================
-// 9. MIDDLEWARE
+// 9. SWAGGER EM DESENVOLVIMENTO
 // ======================================================
 
-// Disponibilizo Swagger apenas em desenvolvimento.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// Redireciono pedidos HTTP para HTTPS.
+
+// ======================================================
+// 10. PIPELINE HTTP
+// ======================================================
+
+// Redirecionamento para HTTPS.
 app.UseHttpsRedirection();
 
-// Aplico a política CORS antes da autenticação.
+// Política CORS.
 app.UseCors("FrontendPolicy");
 
-// Verifico a identidade do utilizador.
+// Autenticação JWT.
 app.UseAuthentication();
 
-// Aplico as regras de autorização.
+// Autorização por perfis/permissões.
 app.UseAuthorization();
 
-// Disponibilizo os endpoints dos Controllers.
+// Mapeamento dos Controllers.
 app.MapControllers();
 
 
 // ======================================================
-// 10. START APPLICATION
+// 11. INICIAR A API
 // ======================================================
 
 app.Run();

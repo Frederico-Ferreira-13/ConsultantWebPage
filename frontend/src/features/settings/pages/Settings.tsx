@@ -7,8 +7,8 @@ import type {
   ReactNode,
 } from "react";
 
-import { useAuth } from "../../features/auth/hooks/useAuth";
-import { API_BASE_URL as API_BASE } from "../../config/api";
+import { useAuth } from "../../auth/hooks/useAuth";
+import { API_BASE_URL as API_BASE } from "../../../config/api";
 
 // ==========================================
 // TIPOS E INTERFACES

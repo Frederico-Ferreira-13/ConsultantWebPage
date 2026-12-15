@@ -12,6 +12,9 @@ using ConsultantWebPage.Application.UseCases.Users.Queries.GetAllUsers;
 using ConsultantWebPage.Application.UseCases.Users.Queries.GetCurrentUser;
 using ConsultantWebPage.Application.UseCases.Users.Queries.GetPendingUsers;
 using ConsultantWebPage.Application.UseCases.Users.Queries.GetUserById;
+using ConsultantWebPage.Application.UseCases.Users.Queries.GetAssignableConsultants;
+using ConsultantWebPage.Application.UseCases.Users.Commands.AcceptConsultantInvitation;
+using ConsultantWebPage.Application.UseCases.Users.Commands.InviteConsultant;
 using ConsultantWebPage.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -74,6 +77,19 @@ public sealed class UsersController : ControllerBase
         DeactivateUserCommand,
         Result> _deactivate;
 
+    private readonly IQueryHandler<
+        GetAssignableConsultantsQuery,
+        Result<IReadOnlyList<AssignableConsultantDto>>>
+            _getAssignableConsultants;
+
+    private readonly ICommandHandler<
+        AcceptConsultantInvitationCommand,
+        Result> _acceptConsultantInvitation;
+
+    private readonly ICommandHandler<
+        InviteConsultantCommand,
+        Result> _inviteConsultant;
+
     /// <summary>
     /// Recebo os handlers através
     /// do sistema de injeção de dependências.
@@ -117,7 +133,20 @@ public sealed class UsersController : ControllerBase
 
         ICommandHandler<
             DeactivateUserCommand,
-            Result> deactivate)
+            Result> deactivate,
+
+        ICommandHandler<
+            AcceptConsultantInvitationCommand,
+            Result> acceptConsultantInvitation,
+        
+        ICommandHandler<
+            InviteConsultantCommand,
+            Result> inviteConsultant,
+        
+        IQueryHandler<
+            GetAssignableConsultantsQuery,
+            Result<IReadOnlyList<AssignableConsultantDto>>>
+            getAssignableConsultants)
     {
         _getAll = getAll
             ?? throw new ArgumentNullException(nameof(getAll));
@@ -148,6 +177,19 @@ public sealed class UsersController : ControllerBase
 
         _deactivate = deactivate
             ?? throw new ArgumentNullException(nameof(deactivate));
+
+        _getAssignableConsultants = getAssignableConsultants
+            ?? throw new ArgumentNullException(
+                nameof(getAssignableConsultants));
+
+        _acceptConsultantInvitation =
+            acceptConsultantInvitation
+            ?? throw new ArgumentNullException(
+                nameof(acceptConsultantInvitation));
+
+        _inviteConsultant = inviteConsultant
+            ?? throw new ArgumentNullException(
+                nameof(inviteConsultant));
     }
 
     /// <summary>
@@ -396,5 +438,103 @@ public sealed class UsersController : ControllerBase
             return this.ToHttpError(result);
 
         return NoContent();
+    }
+
+
+    /// <summary>
+    /// Devolve os consultores disponíveis
+    /// para receber leads.
+    ///
+    /// A autorização do proprietário principal
+    /// é confirmada no QueryHandler.
+    /// </summary>
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpGet("assignable-consultants")]
+    public async Task<IActionResult> GetAssignableConsultants(
+        CancellationToken cancellationToken)
+    {
+        var query = new GetAssignableConsultantsQuery();
+
+        var result =
+            await _getAssignableConsultants.HandleAsync(
+                query,
+                cancellationToken
+            );
+
+        if (!result.IsSuccessful)
+        {
+            return this.ToHttpError(result);
+        }
+
+        return Ok(result.Value);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("consultants/accept-invitation")]
+    public async Task<IActionResult> AcceptConsultantInvitation(
+        [FromBody] AcceptConsultantInvitationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request is null)
+        {
+            return BadRequest(
+                "Os dados de aceitação são obrigatórios.");
+        }
+
+        var command = new AcceptConsultantInvitationCommand(
+            request.Token,
+            request.UserName,
+            request.Password
+        );
+
+        var result = await _acceptConsultantInvitation.HandleAsync(
+            command,
+            cancellationToken
+        );
+
+        if (!result.IsSuccessful)
+        {
+            return this.ToHttpError(result);
+        }
+
+        return Ok(new
+        {
+            message = "Conta de consultor criada com sucesso."
+        });
+    }
+
+    [Authorize(Roles = AppRoles.Admin)]
+    [HttpPost("consultants/invite")]
+    public async Task<IActionResult> InviteConsultant(
+        [FromBody] InviteConsultantRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request is null)
+        {
+            return BadRequest(
+                "Os dados do convite são obrigatórios.");
+        }
+
+        var command = new InviteConsultantCommand(
+            request.FullName,
+            request.Email,
+            request.PhoneNumber
+        );
+
+        var result = await _inviteConsultant.HandleAsync(
+            command,
+            cancellationToken);
+
+        if (!result.IsSuccessful)
+        {
+            return this.ToHttpError(result);
+        }
+
+        // Não devolver o token do convite.
+        // O envio será processado pela Outbox.
+        return Accepted(new
+        {
+            message = "Convite registado para envio."
+        });
     }
 }

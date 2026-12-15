@@ -1,4 +1,3 @@
-
 using ConsultantWebPage.Domain.Common;
 using ConsultantWebPage.Domain.Entities;
 using ConsultantWebPage.Domain.Entities.ValueObjects;
@@ -48,10 +47,19 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<AboutMe> AboutMe => Set<AboutMe>();
 
+    public DbSet<LeadAssignmentHistory> LeadAssignmentHistories =>
+        Set<LeadAssignmentHistory>();
+
     public DbSet<Lead> Leads => Set<Lead>();
+
+    public DbSet<Notification> Notifications
+        => Set<Notification>();
 
     public DbSet<PropertyEvaluations> PropertyEvaluations =>
         Set<PropertyEvaluations>();
+
+    public DbSet<PropertyVisit> PropertyVisits =>
+        Set<PropertyVisit>();
 
     public DbSet<Testimonials> Testimonials =>
         Set<Testimonials>();
@@ -59,6 +67,12 @@ public class ApplicationDbContext : DbContext
     public DbSet<Post> Posts => Set<Post>();
 
     public DbSet<Comment> Comments => Set<Comment>();
+
+    public DbSet<ConsultantInvitation> ConsultantInvitations
+        => Set<ConsultantInvitation>();
+
+    public DbSet<InvitationOutboxMessage> InvitationOutboxMessages
+        => Set<InvitationOutboxMessage>();
 
     public DbSet<Favorite> Favorites => Set<Favorite>();
 
@@ -75,6 +89,183 @@ public class ApplicationDbContext : DbContext
         ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ConsultantInvitation>(entity =>
+        {
+            entity.ToTable("ConsultantInvitations");
+
+            // Chave primária herdada de Entity.
+            MapEntityId(entity, "InvitationId");
+
+            // InvitationId é apenas um alias de Id.
+            entity.Ignore(i => i.InvitationId);
+
+            // Administrador que criou o convite.
+            entity.Property(i => i.InvitedByUserId)
+                .IsRequired();
+
+            // Identificação do consultor.
+            entity.Property(i => i.FullName)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            entity.Property(i => i.Email)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            entity.Property(i => i.PhoneNumber)
+                .HasMaxLength(50)
+                .IsRequired(false);
+
+            // Apenas guardamos o hash do token.
+            entity.Property(i => i.TokenHash)
+                .IsRequired()
+                .HasMaxLength(64)
+                .IsUnicode(false);
+
+            // Datas do ciclo de vida do convite.
+            entity.Property(i => i.CreatedAtUtc)
+                .IsRequired()
+                .HasColumnType("datetime2");
+
+            entity.Property(i => i.ExpiresAtUtc)
+                .IsRequired()
+                .HasColumnType("datetime2");
+
+            entity.Property(i => i.AcceptedAtUtc)
+                .IsRequired(false)
+                .HasColumnType("datetime2");
+
+            entity.Property(i => i.RevokedAtUtc)
+                .IsRequired(false)
+                .HasColumnType("datetime2");
+
+            entity.Property(i => i.AcceptedUserId)
+                .IsRequired(false);
+
+            // Relação com o proprietário que convidou.
+            entity.HasOne<Users>()
+                .WithMany()
+                .HasForeignKey(i => i.InvitedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Relação com a conta criada após aceitação.
+            entity.HasOne<Users>()
+                .WithMany()
+                .HasForeignKey(i => i.AcceptedUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Um token não pode identificar dois convites.
+            entity.HasIndex(i => i.TokenHash)
+                .IsUnique();
+
+            // Facilita a pesquisa de convites por email.
+            entity.HasIndex(i => new
+            {
+                i.Email,
+                i.ExpiresAtUtc
+            });
+
+            // Facilita a listagem administrativa.
+            entity.HasIndex(i => new
+            {
+                i.InvitedByUserId,
+                i.CreatedAtUtc
+            });
+        });
+
+        modelBuilder.Entity<InvitationOutboxMessage>(entity =>
+        {
+            // Nome da tabela no SQL Server.
+            entity.ToTable("InvitationOutboxMessages");
+
+            // Chave primária herdada de Entity.
+            MapEntityId(entity, "OutboxMessageId");
+
+            // OutboxMessageId é apenas um alias de Id.
+            entity.Ignore(m => m.OutboxMessageId);
+
+            // Hash que identifica o convite associado.
+            entity.Property(m => m.InvitationTokenHash)
+                .IsRequired()
+                .HasMaxLength(64)
+                .IsUnicode(false);
+
+            entity.Property(m => m.LeaseId)
+                .HasColumnType("uniqueidentifier")
+                .IsRequired(false);
+
+            entity.Property(m => m.LeaseUntilUtc)
+                .HasColumnType("datetime2")
+                .IsRequired(false);
+
+            entity.HasIndex(m => new
+            {
+                m.SentAtUtc,
+                m.NextAttemptAtUtc,
+                m.LeaseUntilUtc
+            });
+
+            // Dados do destinatário.
+            entity.Property(m => m.RecipientEmail)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            entity.Property(m => m.RecipientName)
+                .IsRequired()
+                .HasMaxLength(255);
+
+            // Token encriptado.
+            // Deve ser protegido antes de chegar
+            // ao repositório.
+            entity.Property(m => m.ProtectedToken)
+                .IsRequired()
+                .HasColumnType("nvarchar(max)");
+
+            // Data de criação em UTC.
+            entity.Property(m => m.CreatedAtUtc)
+                .IsRequired()
+                .HasColumnType("datetime2");
+
+            // Data em que o email foi enviado.
+            entity.Property(m => m.SentAtUtc)
+                .IsRequired(false)
+                .HasColumnType("datetime2");
+
+            // Próxima tentativa de envio.
+            entity.Property(m => m.NextAttemptAtUtc)
+                .IsRequired(false)
+                .HasColumnType("datetime2");
+
+            // Número de tentativas realizadas.
+            entity.Property(m => m.AttemptCount)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            // Último erro de envio.
+            entity.Property(m => m.LastError)
+                .HasMaxLength(500)
+                .IsRequired(false);
+
+            // Relação com ConsultantInvitations.
+            entity.HasOne<ConsultantInvitation>()
+                .WithMany()
+                .HasPrincipalKey(i => i.TokenHash)
+                .HasForeignKey(m => m.InvitationTokenHash)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Uma mensagem por convite.
+            entity.HasIndex(m => m.InvitationTokenHash)
+                .IsUnique();
+
+            // Facilita a pesquisa dos envios pendentes.
+            entity.HasIndex(m => new
+            {
+                m.SentAtUtc,
+                m.NextAttemptAtUtc,
+                m.CreatedAtUtc
+            });
+        });
 
         modelBuilder.Entity<UsersRole>(entity =>
         {
@@ -123,7 +314,8 @@ public class ApplicationDbContext : DbContext
 
                 contact.Property(c => c.PhoneNumber)
                     .HasColumnName("Phone")
-                    .HasMaxLength(50);
+                    .HasMaxLength(50)
+                    .IsRequired(false);
 
                 contact.HasIndex(c => c.Email)
                     .IsUnique();
@@ -401,6 +593,74 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+
+    modelBuilder.Entity<LeadAssignmentHistory>(entity =>
+    {
+        entity.ToTable("LeadAssignmentHistories");
+
+        MapEntityId(
+            entity,
+            "LeadAssignmentHistoryId"
+        );
+
+        // Propriedade de conveniência:
+        // a chave real é herdada de Entity.
+        entity.Ignore(h => h.LeadAssignmentHistoryId);
+
+        entity.Property(h => h.LeadId)
+            .IsRequired();
+
+        entity.Property(h => h.PreviousConsultantId)
+            .IsRequired(false);
+
+        entity.Property(h => h.NewConsultantId)
+            .IsRequired();
+
+        entity.Property(h => h.AssignedByUserId)
+            .IsRequired();
+
+        entity.Property(h => h.AssignedAtUtc)
+            .IsRequired();
+
+        // Uma Lead pode ter várias atribuições
+        // ao longo do tempo.
+        //
+        // Impedimos eliminações em cascata para
+        // preservar o histórico comercial.
+
+        entity.HasOne<Lead>()
+            .WithMany()
+            .HasForeignKey(h => h.LeadId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        entity.HasOne<Users>()
+            .WithMany()
+            .HasForeignKey(h => h.PreviousConsultantId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        entity.HasOne<Users>()
+            .WithMany()
+            .HasForeignKey(h => h.NewConsultantId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        entity.HasOne<Users>()
+            .WithMany()
+            .HasForeignKey(h => h.AssignedByUserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        // Facilita a consulta cronológica
+        // do histórico de cada Lead.
+
+        entity.HasIndex(h => new
+        {
+            h.LeadId,
+            h.AssignedAtUtc
+        });
+
+        entity.HasIndex(h => h.NewConsultantId);
+    });
+
+
         modelBuilder.Entity<Lead>(entity =>
         {
             entity.ToTable("Leads");
@@ -431,7 +691,8 @@ public class ApplicationDbContext : DbContext
 
                 contact.Property(c => c.PhoneNumber)
                     .HasColumnName("ClientPhone")
-                    .HasMaxLength(50);
+                    .HasMaxLength(50)
+                    .IsRequired();
             });
 
             entity.Navigation(l => l.Contact)
@@ -600,6 +861,74 @@ public class ApplicationDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+
+        modelBuilder.Entity<PropertyVisit>(entity =>
+        {
+            // Nome da tabela no SQL Server.
+            entity.ToTable("PropertyVisits");
+
+            // A entidade herda Id de Entity.
+            // Mantemos o mesmo padrão de mapeamento
+            // utilizado nas restantes entidades.
+            MapEntityId(entity, "PropertyVisitId");
+
+            // PropertyVisitId é apenas um alias de Id.
+            // Não deve originar outra coluna.
+            entity.Ignore(v => v.PropertyVisitId);
+
+            // Imóvel associado ao pedido.
+            entity.Property(v => v.RealEstateId)
+                .IsRequired();
+
+            // Utilizador que solicita a visita.
+            entity.Property(v => v.UserId)
+                .IsRequired();
+
+            // Data pretendida para a visita.
+            entity.Property(v => v.PreferredDate)
+                .IsRequired()
+                .HasColumnType("datetime2");
+
+            // Estado inicial: Pending.
+            entity.Property(v => v.Status)
+                .IsRequired()
+                .HasMaxLength(30)
+                .HasDefaultValue("Pending");
+
+            // Data de criação do pedido.
+            entity.Property(v => v.CreatedAt)
+                .IsRequired()
+                .HasColumnType("datetime2");
+
+            // Um imóvel pode ter várias solicitações.
+            entity.HasOne<RealEstate>()
+                .WithMany()
+                .HasForeignKey(v => v.RealEstateId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Um utilizador pode solicitar várias visitas.
+            entity.HasOne<Users>()
+                .WithMany()
+                .HasForeignKey(v => v.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Facilita a pesquisa de visitas
+            // de um determinado imóvel.
+            entity.HasIndex(v => v.RealEstateId);
+
+            // Facilita a pesquisa de visitas
+            // de um determinado utilizador.
+            entity.HasIndex(v => v.UserId);
+
+            // Facilita a consulta dos pedidos pendentes.
+            entity.HasIndex(v => new
+            {
+                v.Status,
+                v.PreferredDate
+            });
+        });
+
+
         modelBuilder.Entity<PropertyEvaluations>(entity =>
         {
             entity.ToTable("PropertyEvaluations");
@@ -645,6 +974,87 @@ public class ApplicationDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ============================================
+        // NOTIFICATIONS
+        // ============================================
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            // Nome da tabela.
+            entity.ToTable("Notifications");
+
+            // Configuro a chave primária herdada
+            // de Entity, seguindo o padrão existente.
+            MapEntityId(entity, "NotificationId");
+
+            // NotificationId é apenas um alias de Id.
+            // Não deverá originar uma segunda coluna.
+            entity.Ignore(n => n.NotificationId);
+
+            // IsRead é calculado a partir de ReadAtUtc.
+            entity.Ignore(n => n.IsRead);
+
+            // Identificador do utilizador destinatário.
+            entity.Property(n => n.RecipientUserId)
+                .IsRequired();
+
+            // Título apresentado no Dashboard.
+            entity.Property(n => n.Title)
+                .IsRequired()
+                .HasMaxLength(150);
+
+            // Mensagem apresentada na notificação.
+            entity.Property(n => n.Message)
+                .IsRequired()
+                .HasMaxLength(1000);
+
+            // Tipo de acontecimento.
+            entity.Property(n => n.Type)
+                .HasConversion<int>()
+                .IsRequired();
+
+            // Identificador da entidade relacionada.
+            // Pode representar uma avaliação,
+            // visita, lead ou perfil DISC.
+            entity.Property(n => n.RelatedEntityId)
+                .IsRequired(false);
+
+            // Data de criação em UTC.
+            entity.Property(n => n.CreatedAtUtc)
+                .IsRequired()
+                .HasColumnType("datetime2");
+
+            // Data de leitura opcional.
+            entity.Property(n => n.ReadAtUtc)
+                .IsRequired(false)
+                .HasColumnType("datetime2");
+
+            // Relação com o utilizador destinatário.
+            // Restrict impede a eliminação automática
+            // das notificações quando um utilizador
+            // é eliminado fisicamente.
+            entity.HasOne<Users>()
+                .WithMany()
+                .HasForeignKey(n => n.RecipientUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Índice para consultar notificações
+            // não lidas de um utilizador.
+            entity.HasIndex(n => new
+            {
+                n.RecipientUserId,
+                n.ReadAtUtc
+            });
+
+            // Índice para consultar o histórico
+            // das notificações por data.
+            entity.HasIndex(n => new
+            {
+                n.RecipientUserId,
+                n.CreatedAtUtc
+            });
         });
 
         modelBuilder.Entity<AboutMe>(entity =>

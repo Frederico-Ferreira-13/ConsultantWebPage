@@ -40,6 +40,8 @@ public class UnitOfWork : IUnitOfWork, IDisposable
 
     public IRealEstateMediaRepository RealEstatesMedia { get; }
 
+    public ILeadAssignmentHistoryRepository LeadAssignmentHistories { get; }
+
     public ILeadRepository Leads { get; }
 
     public IPropertyEvaluationRepository PropertiesEvaluations
@@ -47,20 +49,29 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         get;
     }
 
+    /// <summary>
+    /// Disponibiliza o repositório responsável
+    /// pelas notificações da plataforma.
+    /// </summary>
+    public INotificationRepository Notifications { get; }
+
     public IFavoriteRepository Favorites { get; }
 
     public ICommentRepository Comments { get; }
+
+    public IConsultantInvitationRepository ConsultantInvitations { get; }
+
+    public IInvitationOutboxRepository InvitationOutbox { get; }
 
     public IRatingRepository Rating { get; }
 
     public IPostRepository Posts { get; }
 
+    public IPropertyVisitRepository PropertyVisits { get; }
+
     public ITestimonialsRepository Testimonials { get; }
 
-    // NOTA: existia também uma propriedade "Citie" (duplicada de "Cities") que nunca
-    // era inicializada no construtor — ficava sempre null. Removida. Usar sempre "Cities".
-
-   public UnitOfWork(
+    public UnitOfWork(
         ApplicationDbContext context,
         IAboutMeRepository aboutMe,
         ICategoryRepository categories,
@@ -69,6 +80,8 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         ICommentRepository comments,
         IFavoriteRepository favorites,
         ILeadRepository leads,
+        ILeadAssignmentHistoryRepository leadAssignmentHistories,
+        INotificationRepository notifications,
         IPostRepository posts,
         IPropertyEvaluationRepository propertiesEvaluations,
         IRatingRepository rating,
@@ -79,7 +92,10 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         ITestimonialsRepository testimonials,
         IUsersRepository users,
         IUserSettingRepository userSettings,
-        IUsersRoleRepository usersRole)
+        IUsersRoleRepository usersRole,
+        IPropertyVisitRepository propertyVisits,
+        IInvitationOutboxRepository invitationOutbox,
+        IConsultantInvitationRepository consultantInvitations)
     {
         _context = context
             ?? throw new ArgumentNullException(nameof(context));
@@ -91,6 +107,9 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         Comments = comments;
         Favorites = favorites;
         Leads = leads;
+        LeadAssignmentHistories = leadAssignmentHistories;
+        Notifications = notifications
+            ?? throw new ArgumentNullException(nameof(notifications));
         Posts = posts;
         PropertiesEvaluations = propertiesEvaluations;
         Rating = rating;
@@ -102,6 +121,9 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         Users = users;
         UserSettings = userSettings;
         UsersRole = usersRole;
+        PropertyVisits = propertyVisits;
+        ConsultantInvitations = consultantInvitations;
+        InvitationOutbox = invitationOutbox;
     }
 
     public async Task BeginTransactionAsync()
@@ -146,7 +168,7 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         }
         catch
         {
-            // Se a persistência ou a confirmação falhar,
+            // Se a persistência ou confirmação falhar,
             // tento reverter a transação.
             try
             {
@@ -194,7 +216,6 @@ public class UnitOfWork : IUnitOfWork, IDisposable
         }
     }
 
-
     public void Dispose()
     {
         if (_disposed)
@@ -222,5 +243,27 @@ public class UnitOfWork : IUnitOfWork, IDisposable
             throw new ObjectDisposedException(
                 nameof(UnitOfWork));
         }
+    }
+
+    /// <summary>
+    /// Guarda as alterações pendentes sem confirmar
+    /// a transação atualmente ativa.
+    ///
+    /// Permite obter identificadores gerados
+    /// pela base de dados antes do CommitAsync.
+    /// </summary>
+    public async Task<int> SaveChangesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+
+        if (_transaction is null)
+        {
+            throw new InvalidOperationException(
+                "SaveChangesAsync requer uma transação ativa.");
+        }
+
+        return await _context.SaveChangesAsync(
+            cancellationToken);
     }
 }

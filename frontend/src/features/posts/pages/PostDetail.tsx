@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 
-import { API_BASE_URL as API_BASE } from "../config/api";
+import { API_BASE_URL as API_BASE } from "../../../config/api";
 
 // ==========================================
 // TIPOS

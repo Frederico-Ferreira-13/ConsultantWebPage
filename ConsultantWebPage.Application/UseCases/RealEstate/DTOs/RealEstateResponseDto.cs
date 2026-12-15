@@ -14,5 +14,8 @@ public sealed record RealEstateResponseDto(
     string Currency,
     string Status,
     bool IsFeatured,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? ExternalReferenceId = null,
+    string? ExternalSourceUrl = null
 );
+    

@@ -8,32 +8,43 @@ using RealEstateEntity = ConsultantWebPage.Domain.Entities.RealEstate;
 namespace ConsultantWebPage.Application.UseCases.RealEstate.Common;
 
 /// <summary>
-/// Criei este record para representar
-/// a identidade de quem gere imóveis.
+/// Representa a identidade e as permissões
+/// de quem gere imóveis na plataforma.
 /// </summary>
 public sealed record RealEstateActor(
     int UserId,
     bool IsAdministrator)
 {
     /// <summary>
-    /// Defini esta regra para permitir
-    /// a gestão ao administrador ou
-    /// ao consultor proprietário do imóvel.
+    /// Permite gerir imóveis ao administrador
+    /// ou ao consultor responsável.
     /// </summary>
     public bool CanManage(RealEstateEntity property)
     {
         return IsAdministrator ||
                property.ConsultantId == UserId;
     }
+
+    /// <summary>
+    /// Define quem pode ativar ou desativar imóveis.
+    ///
+    /// Nesta primeira fase, apenas o administrador
+    /// pode publicar imóveis.
+    ///
+    /// Futuramente, esta regra poderá consultar
+    /// permissões delegadas pelo administrador.
+    /// </summary>
+    public bool CanPublish(RealEstateEntity property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+
+        return IsAdministrator;
+    }
 }
 
 /// <summary>
-/// Criei esta classe para validar
-/// a identidade, o estado da conta
-/// e o perfil de acesso do utilizador.
-///
-/// Não confio em identificadores
-/// de utilizador enviados pelo frontend.
+/// Resolve a identidade, o estado da conta
+/// e o perfil de acesso do utilizador autenticado.
 /// </summary>
 public static class RealEstateAccess
 {

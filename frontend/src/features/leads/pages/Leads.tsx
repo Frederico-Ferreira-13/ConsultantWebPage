@@ -1,175 +1,40 @@
+
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
-import { useAuth } from "../../../features/auth/hooks/useAuth";
-import { API_BASE_URL as API_BASE } from "../../../config/api";
+import { useAuth } from "../../auth/hooks/useAuth";
 
-// ==========================================
-// TIPOS
-// ==========================================
+import {
+  getAllLeads,
+  getConsultantLeads,
+  updateLeadStatus,
+  assignLead,
+} from "../services/leadService";
 
-type LeadStatus =
-  | "Novo"
-  | "Em contacto"
-  | "Fechado";
+import LeadCard from "../components/LeadCard";
+import LeadFilters from "../components/LeadFilters";
 
-type LeadFilter = "Todos" | LeadStatus;
+import { isLeadStatus } from "../utils/leadGuard";
 
-interface LeadContact {
-  email?: string | null;
-  phoneNumber?: string | null;
-}
+import {
+  getAssignableConsultants,
+} from "../services/consultantService";
 
-interface Lead {
-  leadId: number;
-  realEstateId: number | null;
-  consultantId: number | null;
-  clientName: string;
-  email: string;
-  phone: string;
-  message: string;
-  status: string;
-  createdAt: string;
-}
+import type {
+  LeadAssignmentConsultant,
+} from "../components/LeadAssignment";
 
-interface StatusBadgeProps {
-  status: string;
-}
-
-interface UpdateLeadStatusRequest {
-  newStatus: LeadStatus;
-}
-
-interface AssignLeadRequest {
-  consultantId: number;
-}
-
-// ==========================================
-// CONSTANTES
-// ==========================================
-
-const STATUS_OPTIONS: LeadStatus[] = [
-  "Novo",
-  "Em contacto",
-  "Fechado",
-];
-
-const FILTER_OPTIONS: LeadFilter[] = [
-  "Todos",
-  ...STATUS_OPTIONS,
-];
-
-/**
- * Cores dos estados.
- *
- * Novo: azul, para identificar contactos novos.
- * Em contacto: cobre oficial da marca.
- * Fechado: verde, indicando conclusão.
- */
-const STATUS_STYLES: Record<LeadStatus, string> = {
-  Novo:
-    "border-blue-500/25 bg-blue-500/10 text-blue-400",
-
-  "Em contacto":
-    "border-accent/30 bg-accent/10 text-accent",
-
-  Fechado:
-    "border-emerald-500/25 bg-emerald-500/10 text-emerald-400",
-};
-
-const DEFAULT_STATUS_STYLE =
-  "border-white/15 bg-white/5 text-surface/60";
-
-// ==========================================
-// VALIDAR ESTADO
-// ==========================================
-
-function isLeadStatus(
-  value: string
-): value is LeadStatus {
-  return STATUS_OPTIONS.some(
-    (status) => status === value
-  );
-}
-
-// ==========================================
-// VALIDAR LEAD
-// ==========================================
-
-/**
- * Confirma os campos essenciais de
- * um lead recebido da API.
- *
- * A estrutura definitiva deve ser
- * confirmada com o DTO do Backend.
- */
-function isLead(value: unknown): value is Lead {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    Array.isArray(value)
-  ) {
-    return false;
-  }
-
-  const item = value as Record<string, unknown>;
-
-  return (
-    typeof item.leadId === "number" &&
-    typeof item.clientName === "string" &&
-    typeof item.status === "string" &&
-    typeof item.email === "string" &&
-    typeof item.phone === "string"
-  );
-}
-
-// ==========================================
-// FORMATAR DATA
-// ==========================================
-
-function formatDate(
-  value?: string | null
-): string {
-  if (!value) {
-    return "";
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  return date.toLocaleDateString("pt-PT", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
-}
-
-// ==========================================
-// COMPONENTE STATUS BADGE
-// ==========================================
-
-function StatusBadge({
-  status,
-}: StatusBadgeProps) {
-  const style = isLeadStatus(status)
-    ? STATUS_STYLES[status]
-    : DEFAULT_STATUS_STYLE;
-
-  return (
-    <span
-      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${style}`}
-    >
-      {status}
-    </span>
-  );
-}
+import type {
+  Lead,
+  LeadFilter,
+  LeadScope,
+  LeadStatus,
+} from "../types/lead";
 
 // ==========================================
 // GESTÃO DE LEADS
@@ -178,11 +43,19 @@ function StatusBadge({
 export default function Leads() {
   const { user, token } = useAuth();
 
-  /**
-   * Verifica se o utilizador autenticado
-   * possui o papel de administrador.
-   */
-  const isAdmin = user?.usersRoleId === 1;
+  // ========================================
+  // IDENTIFICAÇÃO DO UTILIZADOR
+  // ========================================
+
+  // Mantemos a convenção existente no projeto:
+  // usersRoleId === 1 representa ADMIN.
+  //
+  // O Backend continua responsável por
+  // confirmar se é o proprietário do website.
+
+  const isAdmin = user?.usersRoleId === 8;
+
+  const currentUserId = user?.userId ?? null;
 
   // ========================================
   // ESTADOS
@@ -200,22 +73,40 @@ export default function Leads() {
   const [activeFilter, setActiveFilter] =
     useState<LeadFilter>("Todos");
 
+  const [activeScope, setActiveScope] =
+    useState<LeadScope>("all");
+
   const [updatingId, setUpdatingId] =
     useState<number | null>(null);
+
+  const [consultants, setConsultants] =
+    useState<LeadAssignmentConsultant[]>([]);
+
+  const [consultantsLoading, setConsultantsLoading] =
+    useState<boolean>(false);
+
+  const [consultantsError, setConsultantsError] =
+    useState<string>("");
+
+  // Impede duas operações simultâneas,
+  // mesmo antes de o React atualizar
+  // o estado updatingId.
+
+  const updatingRef = useRef<boolean>(false);
 
   // ========================================
   // CARREGAR LEADS
   // ========================================
 
   const fetchLeads = useCallback(
-    async (signal?: AbortSignal): Promise<void> => {
-      if (!token || user?.userId == null) {
+    async (
+      signal?: AbortSignal
+    ): Promise<void> => {
+      if (!token || currentUserId === null) {
         setLeads([]);
-
         setError(
           "Não foi possível identificar o utilizador autenticado."
         );
-
         setLoading(false);
         return;
       }
@@ -224,54 +115,39 @@ export default function Leads() {
       setError("");
 
       try {
-        const response = await fetch(
-          `${API_BASE}/leads/consultant/${user.userId}`,
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            signal,
-          }
-        );
+        // O proprietário consulta todas
+        // as leads através do endpoint global.
+        //
+        // Os restantes consultores consultam
+        // apenas as leads às quais têm acesso.
 
-        if (!response.ok) {
-          throw new Error(
-            `Não foi possível carregar os leads. HTTP ${response.status}`
-          );
-        }
-
-        const data: unknown =
-          await response.json();
+        const data = isAdmin
+          ? await getAllLeads(token, signal)
+          : await getConsultantLeads(
+              currentUserId,
+              token,
+              signal
+            );
 
         if (signal?.aborted) {
           return;
         }
 
-        if (!Array.isArray(data)) {
-          throw new Error(
-            "A API devolveu uma lista de leads inválida."
-          );
-        }
-
-        const validLeads: Lead[] =
-          data.filter(isLead);
-
-        setLeads(validLeads);
-      } catch (error: unknown) {
+        setLeads(data);
+      } catch (caughtError: unknown) {
         if (signal?.aborted) {
           return;
         }
 
         console.error(
           "Erro ao carregar leads:",
-          error
+          caughtError
         );
 
         setError(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível carregar os leads."
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Não foi possível carregar as leads."
         );
 
         setLeads([]);
@@ -281,7 +157,7 @@ export default function Leads() {
         }
       }
     },
-    [token, user?.userId]
+    [token, currentUserId, isAdmin]
   );
 
   // ========================================
@@ -298,47 +174,107 @@ export default function Leads() {
     };
   }, [fetchLeads]);
 
+
+  // ==========================================
+  // CARREGAR CONSULTORES ELEGÍVEIS
+  // ==========================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    if (!token || !isAdmin) {
+      setConsultants([]);
+      setConsultantsLoading(false);
+      setConsultantsError("");
+      return;
+    }
+
+    const loadConsultants = async (): Promise<void> => {
+      setConsultantsLoading(true);
+      setConsultantsError("");
+
+      try {
+        const data = await getAssignableConsultants(
+          token,
+          controller.signal
+        );
+
+        if (!controller.signal.aborted) {
+          setConsultants(data);
+        }
+      } catch (caughtError: unknown) {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        console.error(
+          "Erro ao carregar consultores:",
+          caughtError
+        );
+
+        setConsultants([]);
+
+        setConsultantsError(
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Não foi possível carregar os consultores."
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setConsultantsLoading(false);
+        }
+      }
+    };
+
+    void loadConsultants();
+
+    return () => {
+      controller.abort();
+    };
+  }, [token, isAdmin]);
+
   // ========================================
-  // ALTERAR ESTADO
+  // ATUALIZAR ESTADO DE UMA LEAD
   // ========================================
 
-  /**
-   * Atualiza o estado de um lead
-   * e sincroniza a lista local.
-   */
   const handleStatusChange = async (
     leadId: number,
     newStatus: LeadStatus
   ): Promise<void> => {
-    if (!token || updatingId !== null) {
+    if (
+      !token ||
+      updatingRef.current
+    ) {
       return;
     }
 
+    const currentLead = leads.find(
+      (lead) => lead.leadId === leadId
+    );
+
+    // Evita pedidos desnecessários quando
+    // o estado já tem o valor escolhido.
+
+    if (
+      !currentLead ||
+      currentLead.status === newStatus
+    ) {
+      return;
+    }
+
+    updatingRef.current = true;
     setUpdatingId(leadId);
     setError("");
 
     try {
-      const request: UpdateLeadStatusRequest = {
+      await updateLeadStatus(
+        leadId,
         newStatus,
-      };
-
-      const response = await fetch(
-        `${API_BASE}/leads/${leadId}/status`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(request),
-        }
+        token
       );
 
-      if (!response.ok) {
-        throw new Error(
-          "Não foi possível atualizar o estado deste lead."
-        );
-      }
+      // Atualiza a lista apenas depois
+      // de o Backend confirmar a operação.
 
       setLeads((current) =>
         current.map((lead) =>
@@ -350,103 +286,161 @@ export default function Leads() {
             : lead
         )
       );
-    } catch (error: unknown) {
+    } catch (caughtError: unknown) {
       console.error(
         "Erro ao atualizar estado:",
-        error
+        caughtError
       );
 
       setError(
-        "Não foi possível atualizar o estado deste lead."
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Não foi possível atualizar o estado da lead."
       );
     } finally {
+      updatingRef.current = false;
       setUpdatingId(null);
     }
   };
 
   // ========================================
-  // ATRIBUIR LEAD AO CONSULTOR
+  // ATRIBUIR LEAD A UM CONSULTOR
   // ========================================
 
-  /**
-   * Permite ao administrador atribuir
-   * um lead à sua própria conta.
-   */
-  const handleAssignToMe = async (
-    leadId: number
+  const handleAssignLead = async (
+    leadId: number,
+    consultantId: number
   ): Promise<void> => {
     if (
       !isAdmin ||
       !token ||
-      user?.userId == null ||
-      updatingId !== null
+      updatingRef.current
     ) {
       return;
     }
 
+    const currentLead = leads.find(
+      (lead) => lead.leadId === leadId
+    );
+
+    if (
+      !currentLead ||
+      consultantId <= 0 ||
+      currentLead.consultantId === consultantId
+    ) {
+      return;
+    }
+
+    updatingRef.current = true;
     setUpdatingId(leadId);
     setError("");
 
     try {
-      const request: AssignLeadRequest = {
-        consultantId: user.userId,
-      };
+      // A autorização da atribuição
+      // é sempre validada pelo Backend.
 
-      const response = await fetch(
-        `${API_BASE}/leads/${leadId}/assign`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(request),
-        }
+      await assignLead(
+        leadId,
+        consultantId,
+        token
       );
 
-      if (!response.ok) {
-        throw new Error(
-          "Não foi possível atribuir este lead."
-        );
-      }
+      // Sincroniza o responsável na interface
+      // depois da confirmação da API.
 
       setLeads((current) =>
         current.map((lead) =>
           lead.leadId === leadId
             ? {
                 ...lead,
-                consultantId: user.userId,
+                consultantId,
               }
             : lead
         )
       );
-    } catch (error: unknown) {
+    } catch (caughtError: unknown) {
       console.error(
         "Erro ao atribuir lead:",
-        error
+        caughtError
       );
 
       setError(
-        "Não foi possível atribuir este lead."
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Não foi possível atribuir a lead."
       );
+
+      // LeadAssignment captura este erro
+      // para não limpar a seleção quando
+      // a atribuição falhar.
+
+      throw caughtError;
     } finally {
+      updatingRef.current = false;
       setUpdatingId(null);
     }
   };
 
   // ========================================
-  // FILTRAR LEADS
+  // FILTRAR POR RESPONSABILIDADE
+  // ========================================
+
+  const scopedLeads = useMemo<Lead[]>(() => {
+    if (
+      !isAdmin ||
+      currentUserId === null
+    ) {
+      return leads;
+    }
+
+    switch (activeScope) {
+      // Leads atribuídas ao proprietário.
+
+      case "mine":
+        return leads.filter(
+          (lead) =>
+            lead.consultantId === currentUserId
+        );
+
+      // Leads atribuídas a outros consultores.
+
+      case "team":
+        return leads.filter(
+          (lead) =>
+            lead.consultantId !== null &&
+            lead.consultantId !== currentUserId
+        );
+
+      // Todas as leads do website.
+
+      case "all":
+      default:
+        return leads;
+    }
+  }, [
+    leads,
+    isAdmin,
+    activeScope,
+    currentUserId,
+  ]);
+
+  // ========================================
+  // FILTRAR POR ESTADO
   // ========================================
 
   const filteredLeads = useMemo<Lead[]>(() => {
     if (activeFilter === "Todos") {
-      return leads;
+      return scopedLeads;
     }
 
-    return leads.filter(
-      (lead) => lead.status === activeFilter
+    return scopedLeads.filter(
+      (lead) =>
+        lead.status === activeFilter
     );
-  }, [leads, activeFilter]);
+  }, [
+    scopedLeads,
+    activeFilter,
+  ]);
 
   // ========================================
   // CONTABILIZAR ESTADOS
@@ -459,12 +453,12 @@ export default function Leads() {
       LeadStatus,
       number
     > = {
-      Novo: 0,
-      "Em contacto": 0,
-      Fechado: 0,
+      New: 0,
+      InContact: 0,
+      Closed: 0,
     };
 
-    return leads.reduce(
+    return scopedLeads.reduce(
       (accumulator, lead) => {
         if (isLeadStatus(lead.status)) {
           accumulator[lead.status] += 1;
@@ -474,7 +468,39 @@ export default function Leads() {
       },
       initialCounts
     );
-  }, [leads]);
+  }, [scopedLeads]);
+
+  // ========================================
+  // CONTADORES DO DASHBOARD
+  // ========================================
+
+  const summary = useMemo(() => {
+    const mine = leads.filter(
+      (lead) =>
+        lead.consultantId === currentUserId
+    ).length;
+
+    const team = leads.filter(
+      (lead) =>
+        lead.consultantId !== null &&
+        lead.consultantId !== currentUserId
+    ).length;
+
+    const unassigned = leads.filter(
+      (lead) =>
+        lead.consultantId === null
+    ).length;
+
+    return {
+      total: leads.length,
+      mine,
+      team,
+      unassigned,
+    };
+  }, [
+    leads,
+    currentUserId,
+  ]);
 
   // ========================================
   // SESSÃO INDISPONÍVEL
@@ -487,7 +513,7 @@ export default function Leads() {
         className="rounded-xl border border-white/10 bg-primary p-6 text-sm text-surface/80"
       >
         É necessário iniciar sessão para
-        gerir os leads.
+        gerir as leads.
       </div>
     );
   }
@@ -503,7 +529,7 @@ export default function Leads() {
           CABEÇALHO
          ===================================== */}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white">
             Leads
@@ -517,42 +543,76 @@ export default function Leads() {
             no total
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            void fetchLeads()
+          }
+          disabled={
+            loading ||
+            updatingId !== null
+          }
+          className="rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-surface/80 transition-colors hover:border-accent/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading
+            ? "A atualizar..."
+            : "Atualizar"}
+        </button>
       </div>
 
       {/* =====================================
-          FILTROS POR ESTADO
+          RESUMO DO PROPRIETÁRIO
          ===================================== */}
 
-      <div
-        className="flex flex-wrap items-center gap-2"
-        aria-label="Filtrar leads por estado"
-      >
-        {FILTER_OPTIONS.map((status) => (
-          <button
-            key={status}
-            type="button"
-            onClick={() =>
-              setActiveFilter(status)
-            }
-            aria-pressed={
-              activeFilter === status
-            }
-            className={`rounded-xl border px-4 py-2 text-xs font-medium transition-all duration-300 ${
-              activeFilter === status
-                ? "border-accent bg-accent text-white shadow-sm shadow-accent/15"
-                : "border-white/15 bg-white/5 text-surface/75 hover:border-accent/50 hover:bg-accent/10 hover:text-white"
-            }`}
-          >
-            {status}
+      {isAdmin && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              label: "Total de leads",
+              value: summary.total,
+            },
+            {
+              label: "As minhas leads",
+              value: summary.mine,
+            },
+            {
+              label: "Leads da equipa",
+              value: summary.team,
+            },
+            {
+              label: "Sem consultor",
+              value: summary.unassigned,
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-2xl border border-white/10 bg-primary p-5"
+            >
+              <p className="text-xs text-surface/60">
+                {item.label}
+              </p>
 
-            {status !== "Todos" && (
-              <span className="ml-1.5 opacity-75">
-                ({counts[status]})
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+              <p className="mt-2 text-2xl font-bold text-white">
+                {item.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* =====================================
+          FILTROS
+         ===================================== */}
+
+      <LeadFilters
+        isAdmin={isAdmin}
+        activeFilter={activeFilter}
+        onFilterChange={setActiveFilter}
+        activeScope={activeScope}
+        onScopeChange={setActiveScope}
+        counts={counts}
+      />
 
       {/* =====================================
           ERROS
@@ -567,6 +627,15 @@ export default function Leads() {
         </div>
       )}
 
+      {consultantsError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
+        >
+          {consultantsError}
+        </div>
+      )}
+
       {/* =====================================
           LISTAGEM DE LEADS
          ===================================== */}
@@ -574,6 +643,7 @@ export default function Leads() {
       <div className="overflow-hidden rounded-2xl border border-white/10 bg-primary shadow-sm">
 
         {/* CARREGAMENTO */}
+
         {loading ? (
           <div
             role="status"
@@ -594,142 +664,43 @@ export default function Leads() {
              ================================= */
 
           <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-accent/30 bg-accent/10 text-2xl text-accent">
               ✉
             </div>
 
             <p className="text-sm font-semibold text-white">
-              Nenhum lead encontrado
+              Nenhuma lead encontrada
             </p>
 
             <p className="mt-2 max-w-sm text-xs leading-relaxed text-surface/60">
-              Ainda não existem leads
-              associados ao filtro selecionado.
+              Não existem leads associadas
+              aos filtros selecionados.
             </p>
           </div>
         ) : (
+
+          /* =================================
+              CARTÕES DAS LEADS
+             ================================= */
+
           <div className="divide-y divide-white/10">
-
             {filteredLeads.map((lead) => (
-              <article
+              <LeadCard
                 key={lead.leadId}
-                className="flex flex-col gap-3 px-6 py-5 transition-colors duration-300 hover:bg-white/5 md:flex-row md:items-center md:gap-6"
-              >
-                {/* =================================
-                    INFORMAÇÃO PRINCIPAL
-                   ================================= */}
-
-                <div className="min-w-0 flex-1">
-
-                  {/* NOME E ESTADO */}
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-
-                    <p className="truncate text-sm font-semibold text-white">
-                      {lead.clientName}
-                    </p>
-
-                    <StatusBadge
-                      status={lead.status}
-                    />
-
-                    {/* LEAD SEM CONSULTOR */}
-                    {lead.consultantId == null && (
-                      <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-surface/60">
-                        Sem consultor
-                      </span>
-                    )}
-                  </div>
-
-                  {/* CONTACTOS */}
-                  <p className="truncate text-xs text-surface/70">
-                    {lead.email || "—"}
-
-                    {lead.phone
-                      ? ` · ${lead.phone}`
-                      : ""}
-                  </p>
-
-                  {/* MENSAGEM */}
-                  {lead.message && (
-                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-surface/65">
-                      {lead.message}
-                    </p>
-                  )}
-
-                  {/* DATA */}
-                  {lead.createdAt && (
-                    <p className="mt-2 text-[11px] text-surface/50">
-                      {formatDate(
-                        lead.createdAt
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {/* =================================
-                    AÇÕES
-                   ================================= */}
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-
-                  {/* ALTERAR ESTADO */}
-                  <select
-                    value={lead.status}
-                    onChange={(event) => {
-                      const newStatus =
-                        event.target.value;
-
-                      if (isLeadStatus(newStatus)) {
-                        void handleStatusChange(
-                          lead.leadId,
-                          newStatus
-                        );
-                      }
-                    }}
-                    disabled={updatingId !== null}
-                    aria-label={`Alterar estado de ${lead.clientName}`}
-                    className="rounded-lg border border-white/15 bg-primary px-3 py-2 text-xs text-white transition-colors duration-300 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {!isLeadStatus(lead.status) && (
-                      <option value={lead.status}>
-                        {lead.status}
-                      </option>
-                    )}
-
-                    {STATUS_OPTIONS.map((status) => (
-                      <option
-                        key={status}
-                        value={status}
-                      >
-                        {status}
-                      </option>
-                    ))}
-                  </select>
-
-                  {/* =================================
-                      ATRIBUIR AO ADMINISTRADOR
-                     ================================= */}
-
-                  {isAdmin &&
-                    lead.consultantId == null && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleAssignToMe(
-                            lead.leadId
-                          )
-                        }
-                        disabled={updatingId !== null}
-                        className="whitespace-nowrap rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-medium text-accent transition-all duration-300 hover:border-accent hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {updatingId === lead.leadId
-                          ? "A atribuir..."
-                          : "Atribuir a mim"}
-                      </button>
-                    )}
-                </div>
-              </article>
+                lead={lead}
+                isAdmin={isAdmin}
+                currentUserId={currentUserId}
+                updating={updatingId === lead.leadId}
+                disabled={
+                  updatingId !== null ||
+                  loading ||
+                  consultantsLoading ||
+                  (isAdmin && consultantsError !== "")
+                }
+                consultants={consultants}
+                onStatusChange={handleStatusChange}
+                onAssign={handleAssignLead}
+              />
             ))}
           </div>
         )}

@@ -1,4 +1,9 @@
-import api from "./apiService";
+import api from "../../../lib/api/client";
+
+import type {
+  PropertyInformationRequest,
+  PropertyInformationResponse,
+} from "../types/propertyInformation";
 
 // ==========================================
 // TIPOS
@@ -25,15 +30,6 @@ export interface PropertyCommentRequest {
   commentText: string;
 }
 
-/**
- * Dados enviados quando um visitante
- * pretende obter informações sobre um imóvel.
- */
-export interface PropertyInformationRequest {
-  clientName: string;
-  clientEmail: string;
-  message: string;
-}
 
 /**
  * Dados enviados para solicitar
@@ -251,23 +247,38 @@ export const addPropertyComment = async (
  */
 export const requestPropertyInformation = async (
   id: number,
-  {
-    clientName,
-    clientEmail,
-    message,
-  }: PropertyInformationRequest
-): Promise<unknown> => {
+  data: PropertyInformationRequest
+): Promise<PropertyInformationResponse> => {
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error(
+      "O identificador do imóvel é inválido."
+    );
+  }
 
   const request: PropertyInformationRequest = {
-    clientName: clientName.trim(),
-    clientEmail: clientEmail.trim(),
-    message: message.trim(),
+    clientName: data.clientName.trim(),
+    email: data.email.trim(),
+    phone: data.phone.trim(),
+    message: data.message.trim(),
   };
 
-  const response = await api.post<unknown>(
-    `/RealEstate/${id}/information`,
-    request
-  );
+  if (
+    !request.clientName ||
+    !request.email ||
+    !request.phone ||
+    !request.message
+  ) {
+    throw new Error(
+      "Preencha todos os campos obrigatórios."
+    );
+  }
+
+  const response =
+    await api.post<PropertyInformationResponse>(
+      `/RealEstate/${id}/information`,
+      request
+    );
 
   return response.data;
 };

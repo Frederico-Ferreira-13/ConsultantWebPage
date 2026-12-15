@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type {
   Property,
   PropertyMedia,
-} from "../../types/property";
+} from "../types/property";
 
 // Props recebidas pelo componente.
 interface PropertyGalleryProps {

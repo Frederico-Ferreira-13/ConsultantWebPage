@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-import { API_BASE_URL as API_BASE } from "../../config/api";
+import { API_BASE_URL as API_BASE } from "../../../config/api";
 
 type DiscProfile = "D" | "I" | "S" | "C";
 type QuizStep = "intro" | "quiz" | "result";
